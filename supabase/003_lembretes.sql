@@ -1,5 +1,5 @@
 -- Evolufit: lembrete de treino (notificação no horário escolhido).
--- Cole no Supabase em SQL Editor > New query e clique em Run.
+-- Já aplicado no projeto. Para recriar: cole no Supabase em SQL Editor > New query e clique em Run.
 
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -27,13 +27,27 @@ create policy "push_own" on public.push_subscriptions
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
--- Configurações do servidor (chaves das notificações). Sem regra de acesso:
--- só o servidor do Evolufit (chave secreta, guardada na Netlify) lê e grava.
+-- Configurações do servidor (chaves das notificações e senha do agendador). Sem regra de acesso:
+-- só o próprio servidor do Supabase (funções e agendador) lê e grava.
 create table if not exists public.app_config (
   key text primary key,
   value text not null
 );
 alter table public.app_config enable row level security;
+
+-- Senha interna do agendador: criada aqui e nunca sai do banco.
+insert into public.app_config (key, value)
+values ('cron_token', encode(extensions.gen_random_bytes(32), 'hex'))
+on conflict (key) do nothing;
+
+-- Chave pública das notificações, para o app inscrever o aparelho.
+create or replace function public.vapid_publica()
+returns text
+language sql stable security definer set search_path = public as $$
+  select value from app_config where key = 'vapid_public';
+$$;
+revoke execute on function public.vapid_publica() from public, anon;
+grant execute on function public.vapid_publica() to authenticated;
 
 -- Salva o lembrete deste aparelho. Se o aparelho já foi de outra conta, passa para a conta atual.
 create or replace function public.salvar_lembrete(
@@ -92,3 +106,17 @@ end $$;
 
 revoke execute on function public.lembretes_devidos() from public, anon, authenticated;
 grant execute on function public.lembretes_devidos() to service_role;
+
+-- Agendador: chama a função de envio a cada 5 minutos.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+-- Depois de publicar a função "lembretes" (supabase/functions/lembretes), ligue o agendador:
+select cron.schedule('evolufit-lembretes', '*/5 * * * *', $job$
+  select net.http_post(
+    url := 'https://qmxcqvpccynavambhpmj.supabase.co/functions/v1/lembretes',
+    headers := jsonb_build_object('content-type', 'application/json', 'x-cron-token', (select value from public.app_config where key = 'cron_token')),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 20000
+  );
+$job$);

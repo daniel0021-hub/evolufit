@@ -59,14 +59,13 @@ export async function saveReminder({ time, days, enabled = true }) {
   const reg = await registration();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
-    const res = await fetch('/api/vapid');
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok || !body.publicKey) {
-      const e = new Error(body.error || 'As notificações ainda não estão ligadas no servidor.');
+    const { data: publicKey, error: keyError } = await supabase.rpc('vapid_publica');
+    if (keyError || !publicKey) {
+      const e = new Error('As notificações ainda não estão prontas no servidor. Tente de novo em alguns minutos.');
       e.code = 'SERVER';
       throw e;
     }
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(body.publicKey) });
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
   }
   const j = sub.toJSON();
   const { error } = await supabase.rpc('salvar_lembrete', {
@@ -90,14 +89,9 @@ export async function turnOffReminder() {
 
 export async function testReminder() {
   const sub = await currentSubscription();
-  const { data } = await supabase.auth.getSession();
-  const res = await fetch('/api/lembrete-teste', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token || ''}` },
-    body: JSON.stringify({ endpoint: sub?.endpoint }),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || 'Não consegui enviar o teste.');
+  const { error } = await supabase.functions.invoke('lembretes', { body: { endpoint: sub?.endpoint } });
+  if (error) {
+    const body = await error.context?.json?.().catch(() => null);
+    throw new Error(body?.error || 'Não consegui enviar o teste.');
   }
 }
