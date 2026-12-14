@@ -340,3 +340,7 @@ a:hover { color: var(--accent-hover); }
 .link-accent { white-space: nowrap; }
 .ach { gap: 4px; }
 .ach .medal { margin-bottom: 6px; }
+.height-form { display: flex; gap: 10px; align-items: flex-end; }
+.height-form .btn { width: auto; padding: 0 22px; height: 52px; }
+.bmi-mini { flex-direction: row; align-items: center; justify-content: space-between; text-decoration: none; color: var(--text); }
+.bmi-mini small { color: var(--muted); font-weight: 500; }

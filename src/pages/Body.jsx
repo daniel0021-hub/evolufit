@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import {
-  listWeights, addWeight, deleteWeight, getProfile, bmiInfo, todayISO, toNumber, MISSING_TABLE,
+  listWeights, addWeight, deleteWeight, getProfile, saveProfile, bmiInfo, todayISO, toNumber, MISSING_TABLE,
 } from '../data.js';
 import LineChart from '../components/LineChart.jsx';
 
@@ -29,6 +29,7 @@ export default function Body() {
   const [saving, setSaving] = useState(false);
   const [range, setRange] = useState('all');
   const [metric, setMetric] = useState('peso');
+  const [heightInput, setHeightInput] = useState('');
 
   useEffect(() => {
     getProfile().then(setProfile).catch(() => {});
@@ -56,6 +57,20 @@ export default function Body() {
       else setError(traduzErro(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function onSaveHeight(e) {
+    e.preventDefault();
+    const h = toNumber(heightInput);
+    if (h < 100 || h > 250) return setError('Digite a altura em centímetros, entre 100 e 250. Ex.: 175');
+    setError('');
+    try {
+      const next = { ...profile, height_cm: String(Math.round(h)) };
+      await saveProfile(next);
+      setProfile(next);
+    } catch (err) {
+      setError(traduzErro(err));
     }
   }
 
@@ -187,19 +202,33 @@ export default function Body() {
             </div>
           )}
 
-          {latest && (
+          {(
             <section className="card bmi-card" aria-label="IMC">
               <div className="row-between">
                 <div className="stack-4">
                   <span className="muted small">IMC · índice de massa corporal</span>
-                  {bmi ? (
+                  {bmi && hasHeight ? (
                     <span className="hero-num">{fmt(bmi.value)} <small>{bmi.label}</small></span>
+                  ) : !hasHeight ? (
+                    <span className="strong">Informe sua altura para calcular o IMC</span>
                   ) : (
-                    <Link to="/app/perfil" className="strong">Informe sua altura no Perfil para ver o IMC</Link>
+                    <span className="strong">Registre seu peso abaixo para calcular o IMC</span>
                   )}
                 </div>
               </div>
-              {bmi && (
+              {!hasHeight && (
+                <form className="height-form" onSubmit={onSaveHeight}>
+                  <div className="field grow-min">
+                    <label htmlFor="b-h">Altura (cm)</label>
+                    <input id="b-h" inputMode="numeric" placeholder="Ex.: 175" value={heightInput} onChange={(e) => setHeightInput(e.target.value.replace(/\D/g, ''))} />
+                  </div>
+                  <button type="submit" className="btn btn-primary" disabled={!heightInput}>Salvar</button>
+                </form>
+              )}
+              {hasHeight && !bmi && healthyRange && (
+                <p className="muted small">Para a sua altura ({profile.height_cm} cm), a faixa de peso normal vai de <strong className="text-strong">{fmt(healthyRange[0])}</strong> a <strong className="text-strong">{fmt(healthyRange[1])} kg</strong>.</p>
+              )}
+              {bmi && hasHeight && (
                 <>
                   <div className="bmi-scale" aria-hidden="true">
                     {BMI_BANDS.map((b) => (

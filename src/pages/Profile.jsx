@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { supabase, isConfigured, traduzErro } from '../supabase.js';
-import { getProfile, saveProfile } from '../data.js';
+import { getProfile, saveProfile, listWeights, bmiInfo, toNumber } from '../data.js';
+import { Link } from 'react-router-dom';
 import InstallApp from '../components/InstallApp.jsx';
 
 export default function Profile() {
   const [p, setP] = useState(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [lastKg, setLastKg] = useState(null);
 
   useEffect(() => {
+    listWeights().then((ws) => ws.length && setLastKg(toNumber(ws.at(-1).weight_kg))).catch(() => {});
     getProfile().then(setP).catch((e) => { setP({}); setError(traduzErro(e)); });
   }, []);
 
@@ -63,7 +66,20 @@ export default function Profile() {
             <button type="submit" className="btn btn-primary">{status === 'Salvo' ? 'Salvo ✓' : status || 'Salvar'}</button>
           </form>
 
-          <p className="muted small">A altura é usada para calcular o IMC, e a meta aparece na aba Corpo.</p>
+          {(() => {
+            const bmi = p && status !== 'Salvando…' ? bmiInfo(lastKg, p.height_cm) : null;
+            return bmi ? (
+              <Link to="/app/corpo" className="card bmi-mini">
+                <span className="stack-0">
+                  <span className="muted small">Seu IMC</span>
+                  <span className="stat-value">{bmi.value.toLocaleString('pt-BR')} <small className="small">{bmi.label}</small></span>
+                </span>
+                <span className="small link-accent">Ver detalhes</span>
+              </Link>
+            ) : (
+              <p className="muted small">{lastKg ? 'Informe a altura acima para ver o seu IMC.' : 'Com a altura e um peso registrado na aba Corpo, o Evolufit calcula o seu IMC.'}</p>
+            );
+          })()}
 
           <InstallApp />
 
@@ -72,7 +88,7 @@ export default function Profile() {
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 0.6</p>
+          <p className="muted small center-text">Evolufit · versão 0.6.1</p>
         </>
       )}
     </main>
