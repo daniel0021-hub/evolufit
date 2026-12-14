@@ -72,7 +72,7 @@ export default function Profile() {
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 0.5</p>
+          <p className="muted small center-text">Evolufit · versão 0.6</p>
         </>
       )}
     </main>

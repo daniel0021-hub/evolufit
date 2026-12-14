@@ -153,7 +153,7 @@ export async function listAllSessions() {
   return check(
     await supabase
       .from('workout_sessions')
-      .select('id, workout_id, workout_name, finished_at, duration_seconds, sets_done, volume_kg, exercises')
+      .select('id, workout_id, workout_name, started_at, finished_at, duration_seconds, sets_done, volume_kg, exercises')
       .order('finished_at', { ascending: true })
       .limit(2000)
   );

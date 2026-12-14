@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber, listAllSessions, exerciseKey } from '../data.js';
+import { computeStats, newlyUnlocked, progressionFor } from '../achievements.js';
+import { findInLibrary } from '../library.js';
+import Medal, { Flame } from '../components/Medal.jsx';
 
 const fmtKg = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+const equipmentOf = (name) => findInLibrary(name)?.equipment;
 
 // Por exercício: melhor série da última vez e maior carga de todos os tempos.
 function buildHistory(sessions) {
@@ -45,6 +49,8 @@ function startRun(workout) {
       name: e.name || 'Exercício',
       photo: e.photo ?? null,
       rest: e.rest ?? 90,
+      suggest: e.suggest ?? null,
+      suggestState: null,
       sets: e.sets.map((s) => ({ id: s.id, kg: s.kg ?? '', reps: s.reps ?? '', done: false })),
     })),
   };
@@ -77,6 +83,7 @@ export default function WorkoutRun() {
   const [saving, setSaving] = useState(false);
   const [bigPhoto, setBigPhoto] = useState(null);
   const [history, setHistory] = useState({});
+  const [allSessions, setAllSessions] = useState([]);
   const audio = useRef(null);
 
   // Carrega o treino e retoma um treino em andamento, se houver.
@@ -88,7 +95,7 @@ export default function WorkoutRun() {
         setRun(loadRun(id) ?? startRun(w));
       })
       .catch((e) => setError(traduzErro(e)));
-    listAllSessions().then((all) => setHistory(buildHistory(all))).catch(() => {});
+    listAllSessions().then((all) => { setAllSessions(all); setHistory(buildHistory(all)); }).catch(() => {});
   }, [id, navigate]);
 
   // Guarda o progresso no aparelho: sobrevive a recarregar a página ou bloquear a tela.
@@ -177,6 +184,25 @@ export default function WorkoutRun() {
       return r;
     });
 
+  // Aceita ou recusa a sugestão de sobrecarga progressiva.
+  function answerSuggest(ei, accept) {
+    change((r) => {
+      const e = r.exercises[ei];
+      if (accept && e.suggest) {
+        for (const set of e.sets) {
+          if (e.suggest.type === 'kg') {
+            const kg = toNumber(set.kg);
+            if (kg > 0) set.kg = fmtKg(kg + e.suggest.step);
+          } else {
+            set.reps = String(toNumber(set.reps) + e.suggest.step);
+          }
+        }
+      }
+      e.suggestState = accept ? 'applied' : 'skipped';
+      return r;
+    });
+  }
+
   function discard() {
     if (!window.confirm('Descartar este treino? O progresso de hoje não será salvo.')) return;
     localStorage.removeItem(runKey(id));
@@ -213,6 +239,18 @@ export default function WorkoutRun() {
         return old && best > old ? { name: e.name, kg: best, before: old } : null;
       })
       .filter(Boolean);
+    // Sobrecarga progressiva: compara o que foi planejado com o que foi feito.
+    const next = [];
+    const progression = {};
+    for (const re of run.exercises) {
+      const planned = workout.exercises.find((x) => x.id === re.id)?.sets ?? [];
+      const performedSets = re.sets.filter((x) => x.done);
+      const sug = progressionFor(planned, performedSets, equipmentOf(re.name));
+      progression[re.id] = sug;
+      if (sug) next.push({ name: re.name, ...sug });
+    }
+    const achievements = newlyUnlocked(computeStats(allSessions), computeStats([...allSessions, session]));
+    const streak = computeStats([...allSessions, session]).streak;
     try {
       await saveSession(session);
       // A próxima vez começa com as cargas e repetições usadas hoje.
@@ -224,10 +262,11 @@ export default function WorkoutRun() {
           const rs = r.sets.find((x) => x.id === s.id);
           if (rs) Object.assign(s, { kg: rs.kg, reps: rs.reps });
         }
+        e.suggest = progression[e.id] ?? null;
       }
       await saveWorkout(updated);
       localStorage.removeItem(runKey(id));
-      setSummary({ ...session, records });
+      setSummary({ ...session, records, next, achievements, streak });
     } catch (e) {
       setError(traduzErro(e));
     } finally {
@@ -264,6 +303,36 @@ export default function WorkoutRun() {
               ))}
             </ul>
           </section>
+        )}
+        {summary.achievements?.length > 0 && (
+          <section className="card unlocked" aria-label="Conquistas desbloqueadas">
+            <span className="strong">{summary.achievements.length === 1 ? 'Conquista desbloqueada' : `${summary.achievements.length} conquistas desbloqueadas`}</span>
+            <ul className="list tight">
+              {summary.achievements.map((a) => (
+                <li key={a.id} className="row-left nowrap">
+                  <Medal group={a.group} done size={40} />
+                  <span className="stack-0 grow-min"><span className="strong">{a.title}</span><span className="muted small">{a.desc}</span></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {summary.next?.length > 0 && (
+          <section className="card next-card">
+            <span className="strong">Próximo treino: hora de evoluir</span>
+            <p className="muted small">Você fez todas as repetições nestes exercícios. Na próxima vez o Evolufit vai sugerir:</p>
+            <ul className="list tight">
+              {summary.next.map((n) => (
+                <li key={n.name} className="row-between">
+                  <span>{n.name}</span>
+                  <span className="mono accent">{n.type === 'kg' ? `${fmtKg(n.from)} → ${fmtKg(n.to)} kg` : `+${n.step} rep.`}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {summary.streak > 1 && (
+          <p className="streak-line center-self"><Flame /> {summary.streak} semanas seguidas treinando</p>
         )}
         <div className="grow" />
         <Link to="/app" className="btn btn-primary">Voltar aos treinos</Link>
@@ -316,6 +385,24 @@ export default function WorkoutRun() {
                 </span>
               </div>
             </div>
+            {e.suggest && !e.suggestState && (
+              <div className="suggest" role="note">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7" /><path d="M14 8h6v6" /></svg>
+                <div className="grow-min stack-4">
+                  <span className="strong">Hora de subir a carga</span>
+                  <span className="small">
+                    {e.suggest.type === 'kg'
+                      ? <>Você fez todas as repetições da última vez. Suba para <strong>{fmtKg(e.suggest.to)} kg</strong> (+{fmtKg(e.suggest.step)} kg em cada série).</>
+                      : <>Você fez todas as repetições da última vez. Tente <strong>+1 repetição</strong> em cada série.</>}
+                  </span>
+                  <div className="suggest-actions">
+                    <button type="button" className="chip strong" onClick={() => answerSuggest(ei, true)}>Aplicar</button>
+                    <button type="button" className="chip" onClick={() => answerSuggest(ei, false)}>Agora não</button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {e.suggestState === 'applied' && <p className="small accent">Carga nova aplicada. Bom treino!</p>}
             <div className="set-grid run">
               <span className="th">SÉRIE</span>
               <span className="th">KG</span>

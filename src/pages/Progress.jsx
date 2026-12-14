@@ -3,6 +3,49 @@ import { Link } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { listAllSessions, exerciseKey, oneRepMax, toNumber } from '../data.js';
 import LineChart from '../components/LineChart.jsx';
+import Medal from '../components/Medal.jsx';
+import { computeStats, achievementStatus } from '../achievements.js';
+
+function Achievements({ sessions }) {
+  useEffect(() => {
+    if (window.location.hash === '#conquistas') document.getElementById('conquistas')?.scrollIntoView({ block: 'start' });
+  }, []);
+  const stats = computeStats(sessions);
+  const list = achievementStatus(stats);
+  const done = list.filter((a) => a.done).length;
+  // Desbloqueadas primeiro, depois as mais perto de sair.
+  const ordered = [...list].sort((a, b) => (b.done - a.done) || (b.pct - a.pct));
+  const show = (a) => (a.goal >= 1000 ? `${fmt(Math.min(a.current, a.goal) / 1000)} / ${fmt(a.goal / 1000)} t` : `${fmt(Math.min(a.current, a.goal))} / ${a.goal}`);
+  return (
+    <section className="stack-12" id="conquistas" aria-label="Conquistas">
+      <div className="row-between">
+        <h2 className="h2">Conquistas</h2>
+        <span className="muted small">{done} de {list.length}</span>
+      </div>
+      <div className="streak-row">
+        <div className="stat"><span className="stat-value">{stats.streak}</span><span className="muted small">semanas seguidas</span></div>
+        <div className="stat"><span className="stat-value">{stats.bestStreak}</span><span className="muted small">melhor sequência</span></div>
+        <div className="stat"><span className="stat-value">{stats.records}</span><span className="muted small">recordes</span></div>
+      </div>
+      <ul className="ach-grid">
+        {ordered.map((a) => (
+          <li key={a.id} className={`ach${a.done ? ' on' : ''}`}>
+            <Medal group={a.group} done={a.done} size={44} />
+            <span className="ach-title">{a.title}</span>
+            <span className="ach-desc">{a.desc}</span>
+            {!a.done && a.goal > 1 && (
+              <span className="ach-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(a.pct * 100)} aria-label={`${a.title}: ${show(a)}`}>
+                <span style={{ width: `${a.pct * 100}%` }} />
+              </span>
+            )}
+            {!a.done && a.goal > 1 && <span className="ach-desc">{show(a)}</span>}
+            {a.done && <span className="ach-desc accent">Desbloqueada</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 const METRICS = [
   { id: 'max', label: 'Carga máx.', unit: 'kg', help: 'Maior carga usada em uma série.' },
@@ -161,6 +204,7 @@ export default function Progress() {
           </section>
         </>
       )}
+      {sessions !== null && <Achievements sessions={sessions} />}
     </main>
   );
 }

@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate } from '../data.js';
+import { listWorkouts, listAllSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate } from '../data.js';
 import TemplatePicker from '../components/TemplatePicker.jsx';
 import { findInLibrary } from '../library.js';
+import { computeStats, achievementStatus } from '../achievements.js';
+import { Flame } from '../components/Medal.jsx';
 
 const WEEK = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 const localDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -46,10 +48,10 @@ export default function Home() {
 
   useEffect(() => {
     getProfile().then((p) => p.name && setName(p.name)).catch(() => {});
-    Promise.all([listWorkouts(), listSessions(30)])
-      .then(([w, s]) => {
+    Promise.all([listWorkouts(), listAllSessions()])
+      .then(([w, all]) => {
         setWorkouts(w);
-        setSessions(s);
+        setSessions([...all].reverse());
       })
       .catch((e) => {
         setWorkouts([]);
@@ -95,6 +97,8 @@ export default function Home() {
 
   const week = weekDays(sessions);
   const weekCount = week.filter((d) => d.done).length;
+  const stats = computeStats(sessions);
+  const unlocked = achievementStatus(stats).filter((a) => a.done).length;
 
   return (
     <main className="screen tab-screen">
@@ -110,7 +114,13 @@ export default function Home() {
       <section className="card week-card" aria-label="Sua semana">
         <div className="row-between">
           <span className="strong">Sua semana</span>
-          <span className="muted small">{weekCount} {weekCount === 1 ? 'treino' : 'treinos'}</span>
+          {stats.streak > 0 ? (
+            <span className="streak-pill" aria-label={`Sequência de ${stats.streak} ${stats.streak === 1 ? 'semana' : 'semanas'}`}>
+              <Flame size={16} /> {stats.streak} {stats.streak === 1 ? 'semana' : 'semanas'}
+            </span>
+          ) : (
+            <span className="muted small">{weekCount} {weekCount === 1 ? 'treino' : 'treinos'}</span>
+          )}
         </div>
         <ol className="week">
           {week.map((d, i) => (
@@ -124,6 +134,16 @@ export default function Home() {
             </li>
           ))}
         </ol>
+        {sessions.length > 0 && (
+          <div className="row-between week-foot">
+            <span className="small muted">
+              {stats.streak > 0 && !stats.trainedThisWeek
+                ? 'Treine esta semana para manter a sequência.'
+                : `${weekCount} ${weekCount === 1 ? 'treino' : 'treinos'} esta semana · recorde: ${stats.bestStreak} ${stats.bestStreak === 1 ? 'semana' : 'semanas'}`}
+            </span>
+            <Link to="/app/evolucao#conquistas" className="small link-accent">{unlocked} conquistas</Link>
+          </div>
+        )}
       </section>
 
       <h2 className="h2">Seus treinos</h2>
