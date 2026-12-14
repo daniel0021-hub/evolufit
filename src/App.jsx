@@ -1,0 +1,58 @@
+import { createContext, useContext, useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { supabase, isConfigured } from './supabase.js';
+import Welcome from './pages/Welcome.jsx';
+import Auth from './pages/Auth.jsx';
+import Home from './pages/Home.jsx';
+
+const SessionContext = createContext({ session: null, loading: true });
+export const useSession = () => useContext(SessionContext);
+
+function RequireAuth({ children }) {
+  const { session, loading } = useSession();
+  if (loading) return <div className="screen center"><div className="spinner" aria-label="Carregando" /></div>;
+  if (!session) return <Navigate to="/entrar" replace />;
+  return children;
+}
+
+function GuestOnly({ children }) {
+  const { session, loading } = useSession();
+  if (loading) return <div className="screen center"><div className="spinner" aria-label="Carregando" /></div>;
+  if (session) return <Navigate to="/app" replace />;
+  return children;
+}
+
+export default function App() {
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(isConfigured);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      setLoading(false);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  return (
+    <SessionContext.Provider value={{ session, loading }}>
+      {!isConfigured && (
+        <div className="config-banner" role="status">
+          Login ainda não configurado: faltam as chaves do Supabase na Netlify.
+        </div>
+      )}
+      <Routes>
+        <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
+        <Route path="/criar-conta" element={<GuestOnly><Auth mode="signup" /></GuestOnly>} />
+        <Route path="/entrar" element={<GuestOnly><Auth mode="login" /></GuestOnly>} />
+        <Route path="/app" element={<RequireAuth><Home /></RequireAuth>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </SessionContext.Provider>
+  );
+}
