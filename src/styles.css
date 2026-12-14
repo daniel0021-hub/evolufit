@@ -405,3 +405,18 @@ span.set-type { display: inline-flex; align-items: center; justify-content: cent
 .ai-tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: #C9CDD2; }
 .nowrap { white-space: nowrap; }
 .btn svg { flex: none; }
+
+/* ---------- Lembrete de treino ---------- */
+.reminder-card { display: flex; flex-direction: column; gap: 12px; }
+.reminder-head { display: flex; align-items: center; gap: 12px; }
+.reminder-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.reminder-form { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.reminder-form input[type="time"] { color-scheme: dark; font-variant-numeric: tabular-nums; }
+.field-label { font-size: 13px; font-weight: 500; color: #C9CDD2; }
+.day-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day-chip { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); font: 600 13px Inter, sans-serif; cursor: pointer; padding: 0; }
+.day-chip.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.reminder-actions { display: flex; gap: 8px; align-items: center; }
+.reminder-actions .btn { flex: 1; }
+.btn-small-ghost { border-color: transparent; color: var(--muted); }
+.btn-small:disabled { opacity: .5; cursor: not-allowed; }

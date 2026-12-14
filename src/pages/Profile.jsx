@@ -3,6 +3,7 @@ import { supabase, isConfigured, traduzErro } from '../supabase.js';
 import { getProfile, saveProfile, listWeights, bmiInfo, toNumber } from '../data.js';
 import { Link } from 'react-router-dom';
 import InstallApp from '../components/InstallApp.jsx';
+import ReminderCard from '../components/ReminderCard.jsx';
 
 export default function Profile() {
   const [p, setP] = useState(null);
@@ -81,6 +82,8 @@ export default function Profile() {
             );
           })()}
 
+          <ReminderCard />
+
           <InstallApp />
 
           <div className="grow" />
@@ -88,7 +91,7 @@ export default function Profile() {
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 0.8</p>
+          <p className="muted small center-text">Evolufit · versão 0.9</p>
         </>
       )}
     </main>
