@@ -195,3 +195,35 @@ a:hover { color: var(--accent-hover); }
 .photo-viewer { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; }
 .photo-viewer img { max-width: 100%; max-height: 70vh; border-radius: 16px; object-fit: contain; }
 .photo-viewer .btn { max-width: 240px; }
+
+/* ---- Evolução ---- */
+.progress-link { flex-direction: row; align-items: center; gap: 14px; color: var(--text); text-decoration: none; }
+.progress-link:hover { color: var(--text); border-color: var(--line-strong); }
+.progress-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; background: rgba(198,244,50,.12); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.resume-banner { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--accent); color: var(--bg); text-decoration: none; }
+.resume-banner:hover { color: var(--bg); background: var(--accent-hover); }
+.pulse { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); animation: blink 1.2s steps(2) infinite; }
+.select { width: 100%; height: 52px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); padding: 0 14px; font: 500 16px Inter, sans-serif; }
+.segmented { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.segmented button { height: 44px; border: none; border-radius: 10px; background: transparent; color: var(--muted); font: 600 14px Inter, sans-serif; cursor: pointer; }
+.segmented button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.chart-card { padding: 18px 14px 16px; }
+.chart-head { align-items: flex-start; padding: 0 4px; }
+.hero-num { font: 700 34px 'Space Grotesk', sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.hero-num small { font-size: 16px; color: var(--muted); font-weight: 500; }
+.delta { font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 10px; white-space: nowrap; text-align: right; }
+.delta small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.delta.up { background: rgba(198,244,50,.1); color: #DDF7A0; }
+.delta.down { background: rgba(255,138,128,.1); color: var(--danger); }
+.text-strong { color: var(--text); }
+.chart { position: relative; width: 100%; touch-action: pan-y; user-select: none; }
+.chart svg { display: block; overflow: visible; }
+.chart .grid { stroke: #26292E; stroke-width: 1; }
+.chart .axis { fill: #8A9098; font: 500 11px Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart .dot.best { fill: var(--text); }
+.chart .crosshair { stroke: #5B6068; stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .value-label { fill: var(--text); font: 600 12px Inter, sans-serif; }
+.chart-tip { position: absolute; top: -6px; transform: translateX(-50%); background: var(--text); color: var(--bg); border-radius: 10px; padding: 6px 10px; font-size: 12px; display: flex; flex-direction: column; align-items: center; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+.chart-tip strong { font-size: 14px; }

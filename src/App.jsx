@@ -6,6 +6,7 @@ import Auth from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
 import WorkoutEdit from './pages/WorkoutEdit.jsx';
 import WorkoutRun from './pages/WorkoutRun.jsx';
+import Progress from './pages/Progress.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
 export const useSession = () => useContext(SessionContext);
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/entrar" element={<GuestOnly><Auth mode="login" /></GuestOnly>} />
         <Route path="/app" element={<RequireAuth><Home /></RequireAuth>} />
         <Route path="/app/treino/:id" element={<RequireAuth><WorkoutEdit /></RequireAuth>} />
+        <Route path="/app/evolucao" element={<RequireAuth><Progress /></RequireAuth>} />
         <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

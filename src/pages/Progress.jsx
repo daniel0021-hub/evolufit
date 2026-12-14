@@ -1,0 +1,171 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { traduzErro } from '../supabase.js';
+import { listAllSessions, exerciseKey, oneRepMax, toNumber } from '../data.js';
+import LineChart from '../components/LineChart.jsx';
+
+const METRICS = [
+  { id: 'max', label: 'Carga máx.', unit: 'kg', help: 'Maior carga usada em uma série.' },
+  { id: 'rm', label: '1RM estimado', unit: 'kg', help: 'Carga estimada para 1 repetição máxima, a partir da carga e das repetições.' },
+  { id: 'volume', label: 'Volume', unit: 'kg', help: 'Soma de carga × repetições de todas as séries do exercício.' },
+];
+
+const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+const num = (v) => Math.round(v * 10) / 10;
+const fmt = (v) => num(v).toLocaleString('pt-BR');
+
+function sessionStats(session, key) {
+  const ex = (session.exercises || []).filter((e) => exerciseKey(e.name) === key);
+  const sets = ex.flatMap((e) => e.sets || []).map((s) => ({ kg: toNumber(s.kg), reps: toNumber(s.reps) }));
+  if (!sets.length) return null;
+  const top = sets.reduce((a, s) => (s.kg > a.kg || (s.kg === a.kg && s.reps > a.reps) ? s : a), sets[0]);
+  return {
+    max: top.kg,
+    rm: Math.max(...sets.map((s) => oneRepMax(s.kg, s.reps))),
+    volume: sets.reduce((a, s) => a + s.kg * s.reps, 0),
+    best: `${fmt(top.kg)} kg × ${top.reps}`,
+    sets: sets.length,
+  };
+}
+
+export default function Progress() {
+  const [sessions, setSessions] = useState(null);
+  const [error, setError] = useState('');
+  const [exercise, setExercise] = useState(() => localStorage.getItem('evolufit-progress-ex') || '');
+  const [metric, setMetric] = useState(() => localStorage.getItem('evolufit-progress-metric') || 'max');
+
+  useEffect(() => {
+    listAllSessions().then(setSessions).catch((e) => { setSessions([]); setError(traduzErro(e)); });
+  }, []);
+
+  // Lembra a última escolha de exercício e métrica.
+  useEffect(() => { if (exercise) localStorage.setItem('evolufit-progress-ex', exercise); }, [exercise]);
+  useEffect(() => { localStorage.setItem('evolufit-progress-metric', metric); }, [metric]);
+
+  // Exercícios que aparecem no histórico, do mais treinado ao menos.
+  const exercises = useMemo(() => {
+    const map = new Map();
+    for (const s of sessions || []) {
+      for (const e of s.exercises || []) {
+        const k = exerciseKey(e.name);
+        if (!k) continue;
+        const cur = map.get(k) || { key: k, name: e.name.trim(), count: 0 };
+        cur.count += 1;
+        map.set(k, cur);
+      }
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [sessions]);
+
+  const selected = exercises.find((e) => e.key === exercise) ?? exercises[0];
+  const m = METRICS.find((x) => x.id === metric) ?? METRICS[0];
+
+  const rows = useMemo(() => {
+    if (!selected) return [];
+    return (sessions || [])
+      .map((s) => ({ s, st: sessionStats(s, selected.key) }))
+      .filter((r) => r.st)
+      .map(({ s, st }) => ({ t: new Date(s.finished_at), v: num(st[m.id]), label: `melhor série: ${st.best}`, st, s }));
+  }, [sessions, selected, m.id]);
+
+  // Resumo geral
+  const now = new Date();
+  const monthCount = (sessions || []).filter((s) => {
+    const d = new Date(s.finished_at);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+  const totalVolume = (sessions || []).reduce((a, s) => a + toNumber(s.volume_kg), 0);
+  const totalTime = (sessions || []).reduce((a, s) => a + (s.duration_seconds || 0), 0);
+
+  const first = rows[0];
+  const lastRow = rows.at(-1);
+  const record = rows.reduce((a, r) => (!a || r.v > a.v ? r : a), null);
+  const change = first && lastRow && first.v > 0 ? ((lastRow.v - first.v) / first.v) * 100 : null;
+
+  return (
+    <main className="screen">
+      <div className="row-between">
+        <Link to="/app" className="icon-btn" aria-label="Voltar para seus treinos">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </Link>
+      </div>
+      <h1 className="title">Sua evolução</h1>
+
+      {error && <p className="msg error" role="alert">{error}</p>}
+
+      {sessions === null ? (
+        <div className="center-pad"><div className="spinner" aria-label="Carregando" /></div>
+      ) : sessions.length === 0 ? (
+        <section className="card empty">
+          <div className="card-title">Nenhum treino finalizado ainda</div>
+          <p className="muted">Finalize um treino e a sua evolução aparece aqui: carga, 1RM estimado e volume de cada exercício.</p>
+          <Link to="/app" className="btn btn-primary">Ir para os treinos</Link>
+        </section>
+      ) : (
+        <>
+          <div className="stats">
+            <div className="stat"><span className="stat-value">{sessions.length}</span><span className="muted small">treinos</span></div>
+            <div className="stat"><span className="stat-value">{monthCount}</span><span className="muted small">este mês</span></div>
+            <div className="stat"><span className="stat-value">{totalTime >= 3600 ? `${fmt(totalTime / 3600)}h` : `${Math.round(totalTime / 60)}min`}</span><span className="muted small">treinando</span></div>
+          </div>
+          <p className="muted small center-text">{fmt(totalVolume)} kg levantados no total</p>
+
+          <div className="field">
+            <label htmlFor="ex-select">Exercício</label>
+            <select id="ex-select" className="select" value={selected?.key ?? ''} onChange={(e) => setExercise(e.target.value)}>
+              {exercises.map((e) => (
+                <option key={e.key} value={e.key}>{e.name} ({e.count}×)</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="segmented" role="radiogroup" aria-label="Métrica">
+            {METRICS.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={x.id === m.id} className={x.id === m.id ? 'on' : ''} onClick={() => setMetric(x.id)}>
+                {x.label}
+              </button>
+            ))}
+          </div>
+
+          {rows.length > 0 && (
+            <section className="card chart-card">
+              <div className="row-between chart-head">
+                <div className="stack-4">
+                  <span className="muted small">{m.label}</span>
+                  <span className="hero-num">{fmt(lastRow.v)} <small>{m.unit}</small></span>
+                </div>
+                {change !== null && rows.length > 1 && (
+                  <span className={`delta${change >= 0 ? ' up' : ' down'}`}>
+                    {change >= 0 ? '▲' : '▼'} {fmt(Math.abs(change))}%
+                    <small> desde o início</small>
+                  </span>
+                )}
+              </div>
+              {rows.length > 1 ? (
+                <LineChart points={rows} unit={m.unit} ariaLabel={`${m.label} de ${selected.name} ao longo do tempo`} />
+              ) : (
+                <p className="muted small">Faça este exercício em mais um treino para ver a linha de evolução.</p>
+              )}
+              <p className="muted small">{m.help} Recorde: <strong className="text-strong">{fmt(record.v)} {m.unit}</strong> em {dateFmt.format(record.t)}.</p>
+            </section>
+          )}
+
+          <section className="stack-12">
+            <h2 className="h2">Registros · {selected?.name}</h2>
+            <ul className="list">
+              {[...rows].reverse().map((r) => (
+                <li key={r.s.id ?? r.s.finished_at} className="history-row">
+                  <div className="stack-4">
+                    <span className="strong">{dateFmt.format(r.t)}</span>
+                    <span className="muted small">{r.st.sets} {r.st.sets === 1 ? 'série' : 'séries'} · melhor {r.st.best}</span>
+                  </div>
+                  <span className="mono">{fmt(r.v)} {m.unit}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

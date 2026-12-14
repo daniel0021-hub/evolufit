@@ -29,12 +29,26 @@ export default function WorkoutEdit() {
       .catch((e) => setError(traduzErro(e)));
   }, [id, navigate]);
 
-  // Salva ao sair da tela se ainda houver alteração pendente.
-  useEffect(() => () => {
-    if (pending.current) {
+  // Salva na hora ao sair da tela, trocar de app, bloquear o celular ou voltar a ficar online.
+  useEffect(() => {
+    const flush = () => {
+      if (!pending.current) return;
       clearTimeout(saveTimer.current);
-      saveWorkout(pending.current);
-    }
+      const w = pending.current;
+      saveWorkout(w)
+        .then(() => { if (pending.current === w) pending.current = null; setStatus('Salvo'); setError(''); })
+        .catch(() => {});
+    };
+    const onVis = () => document.visibilityState === 'hidden' && flush();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('online', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('online', flush);
+      flush();
+    };
   }, []);
 
 

@@ -39,6 +39,9 @@ export default function Home() {
     }
   }
 
+  // Treinos iniciados e não finalizados (guardados no aparelho).
+  const running = (workouts || []).filter((w) => localStorage.getItem(`evolufit-run-${w.id}`));
+
   const lastByWorkout = {};
   for (const s of sessions) if (s.workout_id && !lastByWorkout[s.workout_id]) lastByWorkout[s.workout_id] = s;
 
@@ -58,6 +61,17 @@ export default function Home() {
 
       {error && <p className="msg error" role="alert">{error}</p>}
 
+      {running.map((w) => (
+        <Link key={w.id} to={`/app/treino/${w.id}/iniciar`} className="resume-banner">
+          <span className="pulse" aria-hidden="true" />
+          <span className="grow-min stack-0">
+            <span className="strong">Treino em andamento</span>
+            <span className="small">{w.name}</span>
+          </span>
+          <span className="strong">Continuar</span>
+        </Link>
+      ))}
+
       {workouts === null ? (
         <div className="center-pad"><div className="spinner" aria-label="Carregando" /></div>
       ) : workouts.length === 0 ? (
@@ -76,7 +90,7 @@ export default function Home() {
                 <Link to={`/app/treino/${w.id}`} className="workout-link">
                   <span className="card-title">{w.name || 'Sem nome'}</span>
                   <span className="muted small">
-                    {nEx} {nEx === 1 ? 'exercício' : 'exercícios'} · {nSets} séries
+                    {nEx} {nEx === 1 ? 'exercício' : 'exercícios'} · {nSets} {nSets === 1 ? 'série' : 'séries'}
                     {last && ` · último: ${dateFmt.format(new Date(last.finished_at))}`}
                   </span>
                 </Link>
@@ -100,6 +114,17 @@ export default function Home() {
         Novo treino
       </button>
 
+      <Link to="/app/evolucao" className="card progress-link">
+        <span className="progress-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19l5-6 4 3 7-9" /><path d="M15 7h5v5" /></svg>
+        </span>
+        <span className="grow-min stack-4">
+          <span className="strong">Sua evolução</span>
+          <span className="muted small">Gráfico de carga, 1RM e volume por exercício</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+      </Link>
+
       {sessions.length > 0 && (
         <section className="stack-12">
           <h2 className="h2">Histórico</h2>
@@ -109,7 +134,7 @@ export default function Home() {
                 <div className="stack-4">
                   <span className="strong">{s.workout_name}</span>
                   <span className="muted small">
-                    {dateFmt.format(new Date(s.finished_at))} · {s.sets_done} séries · {Math.round(s.volume_kg).toLocaleString('pt-BR')} kg
+                    {dateFmt.format(new Date(s.finished_at))} · {s.sets_done} {s.sets_done === 1 ? 'série' : 'séries'} · {Math.round(s.volume_kg).toLocaleString('pt-BR')} kg
                   </span>
                 </div>
                 <span className="mono">{formatDuration(s.duration_seconds)}</span>

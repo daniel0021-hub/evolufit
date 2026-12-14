@@ -145,3 +145,21 @@ export async function removeExercisePhoto(url) {
   if (i < 0) return;
   await supabase.storage.from(PHOTO_BUCKET).remove([url.slice(i + marker.length)]);
 }
+
+// ---- Evolução ----
+// Todo o histórico, do mais antigo para o mais novo (para os gráficos).
+export async function listAllSessions() {
+  if (!isConfigured) return lsRead().sessions.sort((a, b) => a.finished_at.localeCompare(b.finished_at));
+  return check(
+    await supabase
+      .from('workout_sessions')
+      .select('id, workout_id, workout_name, finished_at, duration_seconds, sets_done, volume_kg, exercises')
+      .order('finished_at', { ascending: true })
+      .limit(2000)
+  );
+}
+
+export const exerciseKey = (name) => (name || '').trim().toLocaleLowerCase('pt-BR');
+
+// 1RM estimado (fórmula de Epley).
+export const oneRepMax = (kg, reps) => (reps <= 1 ? kg : kg * (1 + reps / 30));
