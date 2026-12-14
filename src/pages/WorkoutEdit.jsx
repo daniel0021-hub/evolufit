@@ -3,8 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import {
   getWorkout, saveWorkout, deleteWorkout, newExercise, newSet, EXERCISE_SUGGESTIONS, formatDuration,
-  uploadExercisePhoto, removeExercisePhoto,
+  uploadExercisePhoto, removeExercisePhoto, exerciseFrom,
 } from '../data.js';
+import ExercisePicker from '../components/ExercisePicker.jsx';
+import { findInLibrary } from '../library.js';
 
 const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
 
@@ -15,6 +17,7 @@ export default function WorkoutEdit() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(null);
+  const [picking, setPicking] = useState(false);
   const saveTimer = useRef(null);
   const pending = useRef(null);
   const current = useRef(null);
@@ -148,7 +151,7 @@ export default function WorkoutEdit() {
       </datalist>
 
       {workout.exercises.length === 0 && (
-        <p className="muted">Adicione o primeiro exercício abaixo. Cada um já vem com 3 séries para você ajustar a carga e as repetições.</p>
+        <p className="muted">Toque em "Adicionar exercício" para escolher na biblioteca. Cada um já vem com 3 séries para você ajustar a carga e as repetições.</p>
       )}
 
       {workout.exercises.map((e, i) => (
@@ -184,8 +187,11 @@ export default function WorkoutEdit() {
             </button>
           </div>
 
-          {e.photo && (
-            <button type="button" className="link-btn small-link" onClick={() => clearPhoto(i)}>Remover foto</button>
+          {(e.muscle || findInLibrary(e.name)?.muscle || e.photo) && (
+            <div className="row-left">
+              {(e.muscle || findInLibrary(e.name)?.muscle) && <span className="tag">{e.muscle || findInLibrary(e.name).muscle}</span>}
+              {e.photo && <button type="button" className="link-btn small-link" onClick={() => clearPhoto(i)}>Remover foto</button>}
+            </div>
           )}
 
           <div className="set-grid">
@@ -239,12 +245,22 @@ export default function WorkoutEdit() {
         </section>
       ))}
 
-      <button type="button" className="btn btn-outline" onClick={() => update((w) => { w.exercises.push(newExercise()); return w; })}>
+      <button type="button" className="btn btn-outline" onClick={() => setPicking(true)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Adicionar exercício
       </button>
 
       <button type="button" className="link-btn danger center-self" onClick={remove}>Excluir treino</button>
+
+      {picking && (
+        <ExercisePicker
+          onClose={() => setPicking(false)}
+          onPick={(item) => {
+            update((w) => { w.exercises.push(item.name ? exerciseFrom(item, 3) : newExercise()); return w; });
+            setPicking(false);
+          }}
+        />
+      )}
 
       <div className="bottom-bar">
         <Link

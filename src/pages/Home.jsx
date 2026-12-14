@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listSessions, saveWorkout, newWorkout, formatDuration, getProfile } from '../data.js';
+import { listWorkouts, listSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate } from '../data.js';
+import TemplatePicker from '../components/TemplatePicker.jsx';
+import { findInLibrary } from '../library.js';
 
 const WEEK = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 const localDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -38,6 +40,9 @@ export default function Home() {
   const [workouts, setWorkouts] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [error, setError] = useState('');
+  const [picker, setPicker] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     getProfile().then((p) => p.name && setName(p.name)).catch(() => {});
@@ -54,11 +59,31 @@ export default function Home() {
 
   async function create() {
     try {
+      setBusy(true);
       const w = newWorkout();
       await saveWorkout(w);
       navigate(`/app/treino/${w.id}`);
     } catch (e) {
       setError(traduzErro(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function fromTemplate(t) {
+    setBusy(true);
+    setError('');
+    try {
+      const created = workoutsFromTemplate(t, findInLibrary);
+      for (const w of created) await saveWorkout(w);
+      setPicker(false);
+      if (created.length === 1) return navigate(`/app/treino/${created[0].id}`);
+      setWorkouts(await listWorkouts());
+      setNotice(`${t.name}: ${created.length} treinos criados. Toque em um para ajustar as cargas.`);
+    } catch (e) {
+      setError(traduzErro(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -121,7 +146,7 @@ export default function Home() {
       ) : workouts.length === 0 ? (
         <section className="card empty">
           <div className="card-title">Nenhum treino ainda</div>
-          <p className="muted">Crie seu primeiro treino, por exemplo "Treino A · Peito e tríceps", e adicione os exercícios com séries e repetições.</p>
+          <p className="muted">Comece com um modelo pronto, como ABC ou Full Body, ou monte o seu do zero em "Novo treino".</p>
         </section>
       ) : (
         <ul className="list">
@@ -153,7 +178,11 @@ export default function Home() {
         </ul>
       )}
 
-      <button type="button" className="btn btn-outline" onClick={create}>
+      {notice && <p className="msg info" role="status">{notice}</p>}
+
+      {picker && <TemplatePicker busy={busy} onClose={() => setPicker(false)} onBlank={create} onTemplate={fromTemplate} />}
+
+      <button type="button" className="btn btn-outline" onClick={() => setPicker(true)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Novo treino
       </button>

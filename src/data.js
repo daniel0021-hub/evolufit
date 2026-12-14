@@ -254,3 +254,22 @@ export const todayISO = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+
+// ---- Montar treinos a partir da biblioteca e dos modelos ----
+export function exerciseFrom(item, sets = 3, reps = '') {
+  return {
+    id: uid(),
+    name: item.name,
+    muscle: item.muscle,
+    rest: item.rest ?? 90,
+    sets: Array.from({ length: sets }, () => ({ id: uid(), kg: '', reps: reps === '' ? '' : String(reps) })),
+  };
+}
+
+export function workoutsFromTemplate(template, findInLibrary) {
+  return template.workouts.map((w) => ({
+    id: uid(),
+    name: w.name,
+    exercises: w.items.map(([name, sets, reps]) => exerciseFrom(findInLibrary(name) ?? { name, rest: 90 }, sets, reps)),
+  }));
+}

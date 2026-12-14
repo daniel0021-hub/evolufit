@@ -10,6 +10,16 @@ const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short
 const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
 const asDate = (iso) => new Date(`${iso}T12:00:00Z`);
 
+const BMI_MIN = 15;
+const BMI_MAX = 40;
+const BMI_BANDS = [
+  { label: 'Abaixo do peso', short: 'Abaixo', range: '< 18,5', from: BMI_MIN, to: 18.5, cls: 'b1' },
+  { label: 'Peso normal', short: 'Normal', range: '18,5–24,9', from: 18.5, to: 25, cls: 'b2' },
+  { label: 'Sobrepeso', short: 'Sobrepeso', range: '25–29,9', from: 25, to: 30, cls: 'b3' },
+  { label: 'Obesidade', short: 'Obesidade', range: '≥ 30', from: 30, to: BMI_MAX, cls: 'b4' },
+];
+const bmiPos = (v) => Math.max(1, Math.min(99, ((v - BMI_MIN) / (BMI_MAX - BMI_MIN)) * 100));
+
 export default function Body() {
   const [weights, setWeights] = useState(null);
   const [profile, setProfile] = useState({});
@@ -18,6 +28,7 @@ export default function Body() {
   const [form, setForm] = useState({ weight_kg: '', body_fat: '', measured_on: todayISO() });
   const [saving, setSaving] = useState(false);
   const [range, setRange] = useState('all');
+  const [metric, setMetric] = useState('peso');
 
   useEffect(() => {
     getProfile().then(setProfile).catch(() => {});
@@ -65,9 +76,22 @@ export default function Body() {
   const bmi = latest ? bmiInfo(toNumber(latest.weight_kg), profile.height_cm) : null;
 
   const cutoff = range === '30' ? Date.now() - 30 * 864e5 : range === '90' ? Date.now() - 90 * 864e5 : 0;
+  const hasHeight = toNumber(profile.height_cm) > 0;
+  const hasFat = list.some((w) => w.body_fat != null);
+  const METRICS = [
+    { id: 'peso', label: 'Peso', unit: 'kg' },
+    ...(hasHeight ? [{ id: 'imc', label: 'IMC', unit: '' }] : []),
+    ...(hasFat ? [{ id: 'gordura', label: '% gordura', unit: '%' }] : []),
+  ];
+  const m = METRICS.find((x) => x.id === metric) ?? METRICS[0];
   const points = list
     .filter((w) => asDate(w.measured_on).getTime() >= cutoff)
-    .map((w) => ({ t: asDate(w.measured_on), v: toNumber(w.weight_kg), label: w.body_fat != null ? `${fmt(w.body_fat)}% de gordura` : undefined }));
+    .filter((w) => m.id !== 'gordura' || w.body_fat != null)
+    .map((w) => {
+      const kg = toNumber(w.weight_kg);
+      const v = m.id === 'imc' ? bmiInfo(kg, profile.height_cm).value : m.id === 'gordura' ? toNumber(w.body_fat) : kg;
+      return { t: asDate(w.measured_on), v, label: m.id === 'peso' ? (w.body_fat != null ? `${fmt(w.body_fat)}% de gordura` : undefined) : `${fmt(kg)} kg` };
+    });
 
   const change = latest && first && list.length > 1 ? toNumber(latest.weight_kg) - toNumber(first.weight_kg) : null;
   let goalPct = null;
@@ -77,6 +101,9 @@ export default function Body() {
     goalPct = total === 0 ? 100 : Math.max(0, Math.min(100, (done / total) * 100));
   }
   const toGo = goal && latest ? toNumber(latest.weight_kg) - goal : null;
+  const lastFat = [...list].reverse().find((w) => w.body_fat != null);
+  const hM = toNumber(profile.height_cm) / 100;
+  const healthyRange = hM ? [18.5 * hM * hM, 24.9 * hM * hM] : null;
 
   return (
     <main className="screen tab-screen">
@@ -109,9 +136,17 @@ export default function Body() {
               </div>
 
               {points.length > 1 ? (
-                <LineChart points={points} unit="kg" ariaLabel="Peso corporal ao longo do tempo" />
+                <LineChart points={points} unit={m.unit} ariaLabel={`${m.label} ao longo do tempo`} />
               ) : (
                 <p className="muted small">Registre seu peso em outro dia para ver a linha do gráfico.</p>
+              )}
+
+              {METRICS.length > 1 && list.length > 1 && (
+                <div className="segmented small" style={{ gridTemplateColumns: `repeat(${METRICS.length}, minmax(0,1fr))` }} role="radiogroup" aria-label="O que mostrar no gráfico">
+                  {METRICS.map((x) => (
+                    <button key={x.id} type="button" role="radio" aria-checked={x.id === m.id} className={x.id === m.id ? 'on' : ''} onClick={() => setMetric(x.id)}>{x.label}</button>
+                  ))}
+                </div>
               )}
 
               {list.length > 2 && (
@@ -139,17 +174,52 @@ export default function Body() {
                 )}
               </div>
               <div className="stat left">
-                <span className="muted small">IMC</span>
-                {bmi ? (
+                <span className="muted small">% de gordura</span>
+                {lastFat ? (
                   <>
-                    <span className="stat-value">{fmt(bmi.value)}</span>
-                    <span className="muted small">{bmi.label}</span>
+                    <span className="stat-value">{fmt(toNumber(lastFat.body_fat))}%</span>
+                    <span className="muted small">{fmt(toNumber(latest.weight_kg) * (1 - toNumber(lastFat.body_fat) / 100))} kg de massa magra</span>
                   </>
                 ) : (
-                  <Link to="/app/perfil" className="small">Informar altura</Link>
+                  <span className="muted small">Informe ao registrar o peso</span>
                 )}
               </div>
             </div>
+          )}
+
+          {latest && (
+            <section className="card bmi-card" aria-label="IMC">
+              <div className="row-between">
+                <div className="stack-4">
+                  <span className="muted small">IMC · índice de massa corporal</span>
+                  {bmi ? (
+                    <span className="hero-num">{fmt(bmi.value)} <small>{bmi.label}</small></span>
+                  ) : (
+                    <Link to="/app/perfil" className="strong">Informe sua altura no Perfil para ver o IMC</Link>
+                  )}
+                </div>
+              </div>
+              {bmi && (
+                <>
+                  <div className="bmi-scale" aria-hidden="true">
+                    {BMI_BANDS.map((b) => (
+                      <div key={b.label} className={`bmi-band ${b.cls}${bmi.label === b.label ? ' on' : ''}`} style={{ flex: b.to - b.from }} />
+                    ))}
+                    <div className="bmi-marker" style={{ left: `${bmiPos(bmi.value)}%` }} />
+                  </div>
+                  <div className="bmi-legend">
+                    {BMI_BANDS.map((b) => (
+                      <span key={b.label} className={bmi.label === b.label ? 'on' : ''} style={{ flex: b.to - b.from }}>
+                        {b.short}<br /><span className="muted">{b.range}</span>
+                      </span>
+                    ))}
+                  </div>
+                  {healthyRange && (
+                    <p className="muted small">Para a sua altura, a faixa de peso normal vai de <strong className="text-strong">{fmt(healthyRange[0])}</strong> a <strong className="text-strong">{fmt(healthyRange[1])} kg</strong>. O IMC não diferencia músculo de gordura, então use junto com o % de gordura.</p>
+                  )}
+                </>
+              )}
+            </section>
           )}
 
           <form className="card form" onSubmit={onAdd}>

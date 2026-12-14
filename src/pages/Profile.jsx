@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, isConfigured, traduzErro } from '../supabase.js';
 import { getProfile, saveProfile } from '../data.js';
+import InstallApp from '../components/InstallApp.jsx';
 
 export default function Profile() {
   const [p, setP] = useState(null);
@@ -64,12 +65,14 @@ export default function Profile() {
 
           <p className="muted small">A altura é usada para calcular o IMC, e a meta aparece na aba Corpo.</p>
 
+          <InstallApp />
+
           <div className="grow" />
 
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 0.4</p>
+          <p className="muted small center-text">Evolufit · versão 0.5</p>
         </>
       )}
     </main>
