@@ -1,0 +1,344 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { traduzErro } from '../supabase.js';
+import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber } from '../data.js';
+
+const runKey = (id) => `evolufit-run-${id}`;
+
+function loadRun(id) {
+  try {
+    return JSON.parse(localStorage.getItem(runKey(id)));
+  } catch {
+    return null;
+  }
+}
+
+function startRun(workout) {
+  return {
+    workoutId: workout.id,
+    workoutName: workout.name,
+    startedAt: Date.now(),
+    pausedAt: null,
+    pausedTotal: 0,
+    restEndsAt: null,
+    restTotal: 0,
+    exercises: workout.exercises.map((e) => ({
+      id: e.id,
+      name: e.name || 'Exercício',
+      photo: e.photo ?? null,
+      rest: e.rest ?? 90,
+      sets: e.sets.map((s) => ({ id: s.id, kg: s.kg ?? '', reps: s.reps ?? '', done: false })),
+    })),
+  };
+}
+
+// Bipe curto sem arquivo de áudio.
+function beep(ctx) {
+  if (!ctx) return;
+  [0, 0.25, 0.5].forEach((t) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.value = 880;
+    g.gain.setValueAtTime(0.25, ctx.currentTime + t);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.18);
+    o.connect(g).connect(ctx.destination);
+    o.start(ctx.currentTime + t);
+    o.stop(ctx.currentTime + t + 0.2);
+  });
+}
+
+export default function WorkoutRun() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [workout, setWorkout] = useState(null);
+  const [run, setRun] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [summary, setSummary] = useState(null);
+  const [toast, setToast] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [bigPhoto, setBigPhoto] = useState(null);
+  const audio = useRef(null);
+
+  // Carrega o treino e retoma um treino em andamento, se houver.
+  useEffect(() => {
+    getWorkout(id)
+      .then((w) => {
+        if (!w) return navigate('/app', { replace: true });
+        setWorkout(w);
+        setRun(loadRun(id) ?? startRun(w));
+      })
+      .catch((e) => setError(traduzErro(e)));
+  }, [id, navigate]);
+
+  // Guarda o progresso no aparelho: sobrevive a recarregar a página ou bloquear a tela.
+  useEffect(() => {
+    if (run && !summary) localStorage.setItem(runKey(id), JSON.stringify(run));
+  }, [run, id, summary]);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  // Mantém a tela acesa durante o treino, quando o navegador permite.
+  useEffect(() => {
+    let lock = null;
+    const ask = () => navigator.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => {});
+    ask();
+    const onVis = () => document.visibilityState === 'visible' && ask();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+
+  const clockNow = run?.pausedAt ?? now;
+  const restLeft = run?.restEndsAt ? Math.ceil((run.restEndsAt - clockNow) / 1000) : null;
+
+  // Fim do descanso: bipe, vibração e aviso.
+  useEffect(() => {
+    if (restLeft !== null && restLeft <= 0) {
+      beep(audio.current);
+      navigator.vibrate?.([300, 150, 300]);
+      setToast('Descanso acabou. Bora para a próxima série!');
+      setRun((r) => ({ ...r, restEndsAt: null }));
+      const t = setTimeout(() => setToast(''), 4000);
+      return () => clearTimeout(t);
+    }
+  }, [restLeft]);
+
+  if (error) return <main className="screen center"><p className="msg error" role="alert">{error}</p></main>;
+  if (!run) return <main className="screen center"><div className="spinner" aria-label="Carregando" /></main>;
+
+  const paused = run.pausedAt !== null;
+  const elapsed = ((paused ? run.pausedAt : now) - run.startedAt - run.pausedTotal) / 1000;
+  const allSets = run.exercises.flatMap((e) => e.sets);
+  const doneCount = allSets.filter((s) => s.done).length;
+
+  const change = (fn) => setRun((r) => fn(structuredClone(r)));
+
+  function togglePause() {
+    change((r) => {
+      if (r.pausedAt) {
+        r.pausedTotal += Date.now() - r.pausedAt;
+        if (r.restEndsAt) r.restEndsAt += Date.now() - r.pausedAt;
+        r.pausedAt = null;
+      } else {
+        r.pausedAt = Date.now();
+      }
+      return r;
+    });
+  }
+
+  function toggleSet(ei, si) {
+    if (!audio.current) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audio.current = new Ctx();
+    }
+    audio.current?.resume?.();
+    change((r) => {
+      const s = r.exercises[ei].sets[si];
+      s.done = !s.done;
+      if (s.done && !r.pausedAt) {
+        const rest = r.exercises[ei].rest;
+        r.restEndsAt = Date.now() + rest * 1000;
+        r.restTotal = rest;
+      }
+      return r;
+    });
+  }
+
+  const adjustRest = (delta) =>
+    change((r) => {
+      r.restEndsAt = Math.max(Date.now() + 1000, r.restEndsAt + delta * 1000);
+      r.restTotal = Math.max(r.restTotal + delta, 1);
+      return r;
+    });
+
+  function discard() {
+    if (!window.confirm('Descartar este treino? O progresso de hoje não será salvo.')) return;
+    localStorage.removeItem(runKey(id));
+    navigate(`/app/treino/${id}`, { replace: true });
+  }
+
+  async function finish() {
+    if (doneCount === 0) {
+      setToast('Marque pelo menos uma série como feita para finalizar.');
+      setTimeout(() => setToast(''), 3000);
+      return;
+    }
+    if (doneCount < allSets.length && !window.confirm(`Você fez ${doneCount} de ${allSets.length} séries. Finalizar mesmo assim?`)) return;
+    setSaving(true);
+    const performed = run.exercises
+      .map((e) => ({ name: e.name, sets: e.sets.filter((s) => s.done).map(({ kg, reps }) => ({ kg, reps })) }))
+      .filter((e) => e.sets.length);
+    const volume = performed.reduce((a, e) => a + e.sets.reduce((b, s) => b + toNumber(s.kg) * toNumber(s.reps), 0), 0);
+    const session = {
+      workout_id: workout.id,
+      workout_name: workout.name,
+      started_at: new Date(run.startedAt).toISOString(),
+      finished_at: new Date().toISOString(),
+      duration_seconds: Math.round(elapsed),
+      sets_done: doneCount,
+      volume_kg: Math.round(volume * 10) / 10,
+      exercises: performed,
+    };
+    try {
+      await saveSession(session);
+      // A próxima vez começa com as cargas e repetições usadas hoje.
+      const updated = structuredClone(workout);
+      for (const e of updated.exercises) {
+        const r = run.exercises.find((x) => x.id === e.id);
+        if (!r) continue;
+        for (const s of e.sets) {
+          const rs = r.sets.find((x) => x.id === s.id);
+          if (rs) Object.assign(s, { kg: rs.kg, reps: rs.reps });
+        }
+      }
+      await saveWorkout(updated);
+      localStorage.removeItem(runKey(id));
+      setSummary(session);
+    } catch (e) {
+      setError(traduzErro(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (summary) {
+    return (
+      <main className="screen">
+        <div className="grow" />
+        <div className="done-badge" aria-hidden="true">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0E0F11" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </div>
+        <h1 className="title center-text">Treino concluído!</h1>
+        <p className="muted center-text">{summary.workout_name}</p>
+        <div className="stats">
+          <div className="stat"><span className="stat-value">{formatDuration(summary.duration_seconds)}</span><span className="muted small">duração</span></div>
+          <div className="stat"><span className="stat-value">{summary.sets_done}</span><span className="muted small">séries</span></div>
+          <div className="stat"><span className="stat-value">{Math.round(summary.volume_kg).toLocaleString('pt-BR')}</span><span className="muted small">kg levantados</span></div>
+        </div>
+        <div className="grow" />
+        <Link to="/app" className="btn btn-primary">Voltar aos treinos</Link>
+      </main>
+    );
+  }
+
+  const restPct = restLeft !== null ? Math.max(0, Math.min(100, (restLeft / run.restTotal) * 100)) : 0;
+
+  return (
+    <main className="screen run-screen with-bottom-bar">
+      <header className="run-header">
+        <Link to={`/app/treino/${id}`} className="icon-btn" aria-label="Voltar (o treino continua salvo)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </Link>
+        <div className="run-title">
+          <span className="muted small">{workout.name}</span>
+          <span className={`clock${paused ? ' paused' : ''}`} role="timer" aria-label="Tempo de treino">{formatDuration(elapsed)}</span>
+        </div>
+        <button type="button" className="icon-btn" aria-label={paused ? 'Continuar cronômetro' : 'Pausar cronômetro'} onClick={togglePause}>
+          {paused ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+          ) : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          )}
+        </button>
+      </header>
+
+      <div className="progress" aria-label={`${doneCount} de ${allSets.length} séries feitas`}>
+        <div className="progress-fill" style={{ width: `${(doneCount / Math.max(allSets.length, 1)) * 100}%` }} />
+      </div>
+      <p className="muted small">{doneCount} de {allSets.length} séries</p>
+
+      {run.exercises.map((e, ei) => {
+        const exDone = e.sets.every((s) => s.done);
+        return (
+          <section key={e.id} className={`card exercise-card${exDone ? ' ex-done' : ''}`} aria-label={e.name}>
+            <div className="run-ex-head">
+              {e.photo && (
+                <button type="button" className="photo-thumb" aria-label={`Ver foto de ${e.name}`} onClick={() => setBigPhoto(e)}>
+                  <img src={e.photo} alt="" />
+                </button>
+              )}
+              <div className="stack-4 grow-min">
+                <span className="card-title">{e.name}</span>
+                <span className="muted small">descanso {formatDuration(e.rest)}</span>
+              </div>
+            </div>
+            <div className="set-grid run">
+              <span className="th">SÉRIE</span>
+              <span className="th">KG</span>
+              <span className="th">REPS</span>
+              <span />
+              {e.sets.map((s, si) => (
+                <div className={`set-row${s.done ? ' done' : ''}`} key={s.id}>
+                  <span className="set-n">{si + 1}</span>
+                  <input
+                    className="num-input"
+                    inputMode="decimal"
+                    placeholder="0"
+                    aria-label={`${e.name}: carga da série ${si + 1}`}
+                    value={s.kg}
+                    onChange={(ev) => change((r) => { r.exercises[ei].sets[si].kg = ev.target.value.replace(/[^\d.,]/g, ''); return r; })}
+                  />
+                  <input
+                    className="num-input"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${e.name}: repetições da série ${si + 1}`}
+                    value={s.reps}
+                    onChange={(ev) => change((r) => { r.exercises[ei].sets[si].reps = ev.target.value.replace(/\D/g, ''); return r; })}
+                  />
+                  <button
+                    type="button"
+                    className={`check-btn${s.done ? ' on' : ''}`}
+                    aria-pressed={s.done}
+                    aria-label={`${e.name}: série ${si + 1} ${s.done ? 'feita' : 'marcar como feita'}`}
+                    onClick={() => toggleSet(ei, si)}
+                  >
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <button type="button" className="link-btn danger center-self" onClick={discard}>Descartar treino</button>
+
+      {bigPhoto && (
+        <div className="photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto de ${bigPhoto.name}`} onClick={() => setBigPhoto(null)}>
+          <img src={bigPhoto.photo} alt={`Foto do exercício ${bigPhoto.name}`} />
+          <button type="button" className="btn btn-outline" onClick={() => setBigPhoto(null)}>Fechar</button>
+        </div>
+      )}
+
+      <div className="bottom-bar">
+        {toast && <p className="toast" role="status">{toast}</p>}
+        {restLeft !== null && restLeft > 0 && (
+          <div className="rest-bar" role="timer" aria-label="Descanso">
+            <div className="rest-fill" style={{ width: `${restPct}%` }} />
+            <div className="rest-content">
+              <div className="stack-0">
+                <span className="small rest-label">Descanso</span>
+                <span className="rest-time">{formatDuration(restLeft)}</span>
+              </div>
+              <div className="rest-actions">
+                <button type="button" className="chip" onClick={() => adjustRest(-15)} aria-label="Menos 15 segundos">−15s</button>
+                <button type="button" className="chip" onClick={() => adjustRest(15)} aria-label="Mais 15 segundos">+15s</button>
+                <button type="button" className="chip strong" onClick={() => change((r) => { r.restEndsAt = null; return r; })}>Pular</button>
+              </div>
+            </div>
+          </div>
+        )}
+        <button type="button" className="btn btn-primary" onClick={finish} disabled={saving}>
+          {saving ? 'Salvando…' : 'Finalizar treino'}
+        </button>
+      </div>
+    </main>
+  );
+}

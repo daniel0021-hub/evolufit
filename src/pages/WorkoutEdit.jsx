@@ -1,0 +1,247 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { traduzErro } from '../supabase.js';
+import {
+  getWorkout, saveWorkout, deleteWorkout, newExercise, newSet, EXERCISE_SUGGESTIONS, formatDuration,
+  uploadExercisePhoto, removeExercisePhoto,
+} from '../data.js';
+
+const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+
+export default function WorkoutEdit() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [workout, setWorkout] = useState(null);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(null);
+  const saveTimer = useRef(null);
+  const pending = useRef(null);
+  const current = useRef(null);
+
+  useEffect(() => {
+    getWorkout(id)
+      .then((w) => {
+        if (!w) return navigate('/app', { replace: true });
+        current.current = w;
+        setWorkout(w);
+      })
+      .catch((e) => setError(traduzErro(e)));
+  }, [id, navigate]);
+
+  // Salva ao sair da tela se ainda houver alteração pendente.
+  useEffect(() => () => {
+    if (pending.current) {
+      clearTimeout(saveTimer.current);
+      saveWorkout(pending.current);
+    }
+  }, []);
+
+
+  function update(fn) {
+    const next = fn(structuredClone(current.current));
+    current.current = next;
+    pending.current = next;
+    setWorkout(next);
+    setStatus('Salvando…');
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      try {
+        await saveWorkout(next);
+        if (pending.current === next) pending.current = null;
+        setStatus('Salvo');
+        setError('');
+      } catch (e) {
+        setStatus('');
+        setError(traduzErro(e));
+      }
+    }, 600);
+  }
+
+  const ex = (i, fn) => update((w) => { fn(w.exercises[i]); return w; });
+
+  async function pickPhoto(exId, file) {
+    if (!file) return;
+    setUploading(exId);
+    setError('');
+    try {
+      const url = await uploadExercisePhoto(file);
+      const i = current.current.exercises.findIndex((x) => x.id === exId);
+      if (i < 0) return;
+      const old = current.current.exercises[i].photo;
+      ex(i, (x) => { x.photo = url; });
+      removeExercisePhoto(old).catch(() => {});
+    } catch (e) {
+      setError(e.message === 'Escolha um arquivo de imagem.' ? e.message : 'Não foi possível enviar a foto. ' + traduzErro(e));
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  function clearPhoto(i) {
+    const old = current.current.exercises[i].photo;
+    ex(i, (x) => { delete x.photo; });
+    removeExercisePhoto(old).catch(() => {});
+  }
+
+  async function remove() {
+    if (!window.confirm(`Excluir o treino "${workout.name}"? Isso não pode ser desfeito.`)) return;
+    clearTimeout(saveTimer.current);
+    pending.current = null;
+    try {
+      await deleteWorkout(workout.id);
+      navigate('/app', { replace: true });
+    } catch (e) {
+      setError(traduzErro(e));
+    }
+  }
+
+  if (!workout) {
+    return (
+      <main className="screen center">
+        {error ? <p className="msg error" role="alert">{error}</p> : <div className="spinner" aria-label="Carregando" />}
+      </main>
+    );
+  }
+
+  const canStart = workout.exercises.length > 0;
+
+  return (
+    <main className="screen with-bottom-bar">
+      <div className="row-between">
+        <Link to="/app" className="icon-btn" aria-label="Voltar para seus treinos">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </Link>
+        <span className="muted small" role="status" aria-live="polite">{status}</span>
+      </div>
+
+      <div>
+        <label htmlFor="wname" className="sr-only">Nome do treino</label>
+        <input
+          id="wname"
+          className="title-input"
+          value={workout.name}
+          placeholder="Nome do treino"
+          onChange={(e) => update((w) => { w.name = e.target.value; return w; })}
+          onFocus={(e) => workout.name === 'Novo treino' && e.target.select()}
+        />
+      </div>
+
+      {error && <p className="msg error" role="alert">{error}</p>}
+
+      <datalist id="exercise-suggestions">
+        {EXERCISE_SUGGESTIONS.map((n) => <option key={n} value={n} />)}
+      </datalist>
+
+      {workout.exercises.length === 0 && (
+        <p className="muted">Adicione o primeiro exercício abaixo. Cada um já vem com 3 séries para você ajustar a carga e as repetições.</p>
+      )}
+
+      {workout.exercises.map((e, i) => (
+        <section key={e.id} className="card exercise-card" aria-label={e.name || `Exercício ${i + 1}`}>
+          <div className="exercise-head">
+            <label className={`photo-slot${e.photo ? ' has-photo' : ''}`} aria-label={e.photo ? `Trocar foto de ${e.name || 'exercício'}` : `Adicionar foto de ${e.name || 'exercício'}`}>
+              <input type="file" accept="image/*" className="sr-only" onChange={(ev) => { pickPhoto(e.id, ev.target.files?.[0]); ev.target.value = ''; }} />
+              {uploading === e.id ? (
+                <span className="spinner small" aria-label="Enviando foto" />
+              ) : e.photo ? (
+                <img src={e.photo} alt="" />
+              ) : (
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+              )}
+            </label>
+            <label htmlFor={`exn-${e.id}`} className="sr-only">Nome do exercício</label>
+            <input
+              id={`exn-${e.id}`}
+              className="ex-name"
+              list="exercise-suggestions"
+              placeholder="Nome do exercício"
+              value={e.name}
+              autoFocus={!e.name}
+              onChange={(ev) => ex(i, (x) => { x.name = ev.target.value; })}
+            />
+            <button
+              type="button"
+              className="icon-btn small danger"
+              aria-label={`Remover ${e.name || 'exercício'}`}
+              onClick={() => update((w) => { w.exercises.splice(i, 1); return w; })}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+            </button>
+          </div>
+
+          {e.photo && (
+            <button type="button" className="link-btn small-link" onClick={() => clearPhoto(i)}>Remover foto</button>
+          )}
+
+          <div className="set-grid">
+            <span className="th">SÉRIE</span>
+            <span className="th">CARGA (KG)</span>
+            <span className="th">REPS</span>
+            <span />
+            {e.sets.map((s, j) => (
+              <div className="set-row" key={s.id}>
+                <span className="set-n">{j + 1}</span>
+                <input
+                  className="num-input"
+                  inputMode="decimal"
+                  placeholder="0"
+                  aria-label={`Carga da série ${j + 1}`}
+                  value={s.kg}
+                  onChange={(ev) => ex(i, (x) => { x.sets[j].kg = ev.target.value.replace(/[^\d.,]/g, ''); })}
+                />
+                <input
+                  className="num-input"
+                  inputMode="numeric"
+                  placeholder="0"
+                  aria-label={`Repetições da série ${j + 1}`}
+                  value={s.reps}
+                  onChange={(ev) => ex(i, (x) => { x.sets[j].reps = ev.target.value.replace(/\D/g, ''); })}
+                />
+                <button
+                  type="button"
+                  className="icon-btn tiny"
+                  aria-label={`Remover série ${j + 1}`}
+                  disabled={e.sets.length === 1}
+                  onClick={() => ex(i, (x) => { x.sets.splice(j, 1); })}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="row-between">
+            <button type="button" className="link-btn" onClick={() => ex(i, (x) => { x.sets.push(newSet(x.sets.at(-1))); })}>
+              + Adicionar série
+            </button>
+            <label className="rest-select">
+              <span className="muted small">Descanso</span>
+              <select value={e.rest} onChange={(ev) => ex(i, (x) => { x.rest = Number(ev.target.value); })}>
+                {REST_OPTIONS.map((r) => <option key={r} value={r}>{formatDuration(r)}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>
+      ))}
+
+      <button type="button" className="btn btn-outline" onClick={() => update((w) => { w.exercises.push(newExercise()); return w; })}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Adicionar exercício
+      </button>
+
+      <button type="button" className="link-btn danger center-self" onClick={remove}>Excluir treino</button>
+
+      <div className="bottom-bar">
+        <Link
+          to={`/app/treino/${workout.id}/iniciar`}
+          className={`btn btn-primary${canStart ? '' : ' disabled'}`}
+          aria-disabled={!canStart}
+          onClick={(e) => !canStart && e.preventDefault()}
+        >
+          Iniciar treino
+        </Link>
+      </div>
+    </main>
+  );
+}

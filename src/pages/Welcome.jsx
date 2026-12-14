@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
+import { isConfigured } from '../supabase.js';
 
 const SETS = [
   { n: 1, kg: 60, reps: 12, done: true },
@@ -55,6 +56,7 @@ export default function Welcome() {
       <div className="stack-12">
         <Link to="/criar-conta" className="btn btn-primary">Criar conta grátis</Link>
         <Link to="/entrar" className="btn btn-outline">Já tenho conta · Entrar</Link>
+        {!isConfigured && <Link to="/app" className="btn btn-ghost">Testar sem conta</Link>}
       </div>
     </main>
   );

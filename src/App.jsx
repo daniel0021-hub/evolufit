@@ -4,12 +4,15 @@ import { supabase, isConfigured } from './supabase.js';
 import Welcome from './pages/Welcome.jsx';
 import Auth from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
+import WorkoutEdit from './pages/WorkoutEdit.jsx';
+import WorkoutRun from './pages/WorkoutRun.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
 export const useSession = () => useContext(SessionContext);
 
 function RequireAuth({ children }) {
   const { session, loading } = useSession();
+  if (!isConfigured) return children; // modo demonstração
   if (loading) return <div className="screen center"><div className="spinner" aria-label="Carregando" /></div>;
   if (!session) return <Navigate to="/entrar" replace />;
   return children;
@@ -43,7 +46,7 @@ export default function App() {
     <SessionContext.Provider value={{ session, loading }}>
       {!isConfigured && (
         <div className="config-banner" role="status">
-          Login ainda não configurado: faltam as chaves do Supabase na Netlify.
+          Modo demonstração: o login ainda não está ligado e os dados ficam só neste aparelho.
         </div>
       )}
       <Routes>
@@ -51,6 +54,8 @@ export default function App() {
         <Route path="/criar-conta" element={<GuestOnly><Auth mode="signup" /></GuestOnly>} />
         <Route path="/entrar" element={<GuestOnly><Auth mode="login" /></GuestOnly>} />
         <Route path="/app" element={<RequireAuth><Home /></RequireAuth>} />
+        <Route path="/app/treino/:id" element={<RequireAuth><WorkoutEdit /></RequireAuth>} />
+        <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </SessionContext.Provider>
