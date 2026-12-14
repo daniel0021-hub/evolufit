@@ -8,9 +8,9 @@ export const uid = () => crypto.randomUUID();
 function lsRead() {
   try {
     const d = JSON.parse(localStorage.getItem(LS_KEY));
-    return { workouts: d?.workouts ?? [], sessions: d?.sessions ?? [] };
+    return { workouts: d?.workouts ?? [], sessions: d?.sessions ?? [], weights: d?.weights ?? [] };
   } catch {
-    return { workouts: [], sessions: [] };
+    return { workouts: [], sessions: [], weights: [] };
   }
 }
 function lsWrite(d) {
@@ -163,3 +163,94 @@ export const exerciseKey = (name) => (name || '').trim().toLocaleLowerCase('pt-B
 
 // 1RM estimado (fórmula de Epley).
 export const oneRepMax = (kg, reps) => (reps <= 1 ? kg : kg * (1 + reps / 30));
+
+// ---- Perfil (nome, altura, meta) ----
+// Com Supabase fica nos dados do usuário (não precisa de tabela); na demonstração, no aparelho.
+const PROFILE_KEY = 'evolufit-profile';
+
+export async function getProfile() {
+  if (!isConfigured) {
+    try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch { return {}; }
+  }
+  const { data } = await supabase.auth.getUser();
+  const m = data.user?.user_metadata || {};
+  return {
+    name: m.display_name ?? m.full_name ?? m.name ?? '',
+    height_cm: m.height_cm ?? '',
+    goal_weight_kg: m.goal_weight_kg ?? '',
+    email: data.user?.email ?? '',
+  };
+}
+
+export async function saveProfile(p) {
+  const clean = { name: p.name?.trim() ?? '', height_cm: p.height_cm ?? '', goal_weight_kg: p.goal_weight_kg ?? '' };
+  if (!isConfigured) {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(clean));
+    return clean;
+  }
+  check(await supabase.auth.updateUser({
+    data: { display_name: clean.name, height_cm: clean.height_cm, goal_weight_kg: clean.goal_weight_kg },
+  }));
+  return clean;
+}
+
+// ---- Peso corporal ----
+export const MISSING_TABLE = 'MISSING_TABLE';
+const tableError = (e) => {
+  if (e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table/i.test(e.message || ''))) {
+    const err = new Error(MISSING_TABLE);
+    err.code = MISSING_TABLE;
+    return err;
+  }
+  return e;
+};
+
+export async function listWeights() {
+  if (!isConfigured) return (lsRead().weights ?? []).sort((a, b) => a.measured_on.localeCompare(b.measured_on));
+  const { data, error } = await supabase.from('body_weights').select('*').order('measured_on', { ascending: true }).limit(2000);
+  if (error) throw tableError(error);
+  return data;
+}
+
+export async function addWeight(entry) {
+  const row = {
+    id: uid(),
+    measured_on: entry.measured_on,
+    weight_kg: toNumber(entry.weight_kg),
+    body_fat: entry.body_fat === '' || entry.body_fat == null ? null : toNumber(entry.body_fat),
+  };
+  if (!isConfigured) {
+    const d = lsRead();
+    d.weights = [...(d.weights ?? []), row];
+    lsWrite(d);
+    return row;
+  }
+  const { data, error } = await supabase.from('body_weights').insert(row).select().single();
+  if (error) throw tableError(error);
+  return data;
+}
+
+export async function deleteWeight(id) {
+  if (!isConfigured) {
+    const d = lsRead();
+    d.weights = (d.weights ?? []).filter((w) => w.id !== id);
+    lsWrite(d);
+    return;
+  }
+  const { error } = await supabase.from('body_weights').delete().eq('id', id);
+  if (error) throw tableError(error);
+}
+
+export function bmiInfo(weight, heightCm) {
+  const h = toNumber(heightCm) / 100;
+  if (!weight || !h) return null;
+  const v = Math.round((weight / (h * h)) * 10) / 10;
+  const label = v < 18.5 ? 'Abaixo do peso' : v < 25 ? 'Peso normal' : v < 30 ? 'Sobrepeso' : 'Obesidade';
+  return { value: v, label };
+}
+
+// Data local no formato AAAA-MM-DD.
+export const todayISO = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};

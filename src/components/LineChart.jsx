@@ -108,12 +108,6 @@ export default function LineChart({ points, unit = 'kg', height = 220, ariaLabel
             <circle key={i} cx={p.px} cy={p.py} r={p === hover ? 6 : 4} className={`dot${p === best ? ' best' : ''}`} />
           ))}
 
-          {/* Rótulo direto só no último ponto */}
-          {!hover && (
-            <text x={last.px} y={last.py - 12} className="value-label" textAnchor={last.px > w - 30 ? 'end' : 'middle'}>
-              {num(last.v)} {unit}
-            </text>
-          )}
         </g>
       </svg>
       {hover && (

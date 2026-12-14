@@ -1,7 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
-import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber } from '../data.js';
+import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber, listAllSessions, exerciseKey } from '../data.js';
+
+const fmtKg = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
+
+// Por exercício: melhor série da última vez e maior carga de todos os tempos.
+function buildHistory(sessions) {
+  const h = {};
+  for (const s of sessions) {
+    for (const e of s.exercises || []) {
+      const k = exerciseKey(e.name);
+      if (!k || !e.sets?.length) continue;
+      const sets = e.sets.map((x) => ({ kg: toNumber(x.kg), reps: toNumber(x.reps) }));
+      const top = sets.reduce((a, x) => (x.kg > a.kg || (x.kg === a.kg && x.reps > a.reps) ? x : a), sets[0]);
+      const prev = h[k] || { max: 0 };
+      h[k] = { last: top, max: Math.max(prev.max, top.kg) };
+    }
+  }
+  return h;
+}
 
 const runKey = (id) => `evolufit-run-${id}`;
 
@@ -58,6 +76,7 @@ export default function WorkoutRun() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [bigPhoto, setBigPhoto] = useState(null);
+  const [history, setHistory] = useState({});
   const audio = useRef(null);
 
   // Carrega o treino e retoma um treino em andamento, se houver.
@@ -69,6 +88,7 @@ export default function WorkoutRun() {
         setRun(loadRun(id) ?? startRun(w));
       })
       .catch((e) => setError(traduzErro(e)));
+    listAllSessions().then((all) => setHistory(buildHistory(all))).catch(() => {});
   }, [id, navigate]);
 
   // Guarda o progresso no aparelho: sobrevive a recarregar a página ou bloquear a tela.
@@ -185,6 +205,14 @@ export default function WorkoutRun() {
       volume_kg: Math.round(volume * 10) / 10,
       exercises: performed,
     };
+    // Novos recordes de carga em relação ao histórico.
+    const records = performed
+      .map((e) => {
+        const best = Math.max(...e.sets.map((x) => toNumber(x.kg)));
+        const old = history[exerciseKey(e.name)]?.max;
+        return old && best > old ? { name: e.name, kg: best, before: old } : null;
+      })
+      .filter(Boolean);
     try {
       await saveSession(session);
       // A próxima vez começa com as cargas e repetições usadas hoje.
@@ -199,7 +227,7 @@ export default function WorkoutRun() {
       }
       await saveWorkout(updated);
       localStorage.removeItem(runKey(id));
-      setSummary(session);
+      setSummary({ ...session, records });
     } catch (e) {
       setError(traduzErro(e));
     } finally {
@@ -221,6 +249,22 @@ export default function WorkoutRun() {
           <div className="stat"><span className="stat-value">{summary.sets_done}</span><span className="muted small">séries</span></div>
           <div className="stat"><span className="stat-value">{Math.round(summary.volume_kg).toLocaleString('pt-BR')}</span><span className="muted small">kg levantados</span></div>
         </div>
+        {summary.records?.length > 0 && (
+          <section className="card records">
+            <span className="strong">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+              {summary.records.length === 1 ? 'Novo recorde!' : `${summary.records.length} novos recordes!`}
+            </span>
+            <ul className="list tight">
+              {summary.records.map((r) => (
+                <li key={r.name} className="row-between">
+                  <span>{r.name}</span>
+                  <span className="mono">{fmtKg(r.before)} → {fmtKg(r.kg)} kg</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <div className="grow" />
         <Link to="/app" className="btn btn-primary">Voltar aos treinos</Link>
       </main>
@@ -265,7 +309,11 @@ export default function WorkoutRun() {
               )}
               <div className="stack-4 grow-min">
                 <span className="card-title">{e.name}</span>
-                <span className="muted small">descanso {formatDuration(e.rest)}</span>
+                <span className="muted small">
+                  {history[exerciseKey(e.name)]?.last
+                    ? `Última vez: ${fmtKg(history[exerciseKey(e.name)].last.kg)} kg × ${history[exerciseKey(e.name)].last.reps}`
+                    : 'Primeira vez'} · descanso {formatDuration(e.rest)}
+                </span>
               </div>
             </div>
             <div className="set-grid run">

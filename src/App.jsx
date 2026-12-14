@@ -7,6 +7,9 @@ import Home from './pages/Home.jsx';
 import WorkoutEdit from './pages/WorkoutEdit.jsx';
 import WorkoutRun from './pages/WorkoutRun.jsx';
 import Progress from './pages/Progress.jsx';
+import Body from './pages/Body.jsx';
+import Profile from './pages/Profile.jsx';
+import TabBar from './components/TabBar.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
 export const useSession = () => useContext(SessionContext);
@@ -17,6 +20,16 @@ function RequireAuth({ children }) {
   if (loading) return <div className="screen center"><div className="spinner" aria-label="Carregando" /></div>;
   if (!session) return <Navigate to="/entrar" replace />;
   return children;
+}
+
+// Telas principais com a barra de abas embaixo.
+function Tabs({ children }) {
+  return (
+    <RequireAuth>
+      {children}
+      <TabBar />
+    </RequireAuth>
+  );
 }
 
 function GuestOnly({ children }) {
@@ -54,9 +67,11 @@ export default function App() {
         <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
         <Route path="/criar-conta" element={<GuestOnly><Auth mode="signup" /></GuestOnly>} />
         <Route path="/entrar" element={<GuestOnly><Auth mode="login" /></GuestOnly>} />
-        <Route path="/app" element={<RequireAuth><Home /></RequireAuth>} />
+        <Route path="/app" element={<Tabs><Home /></Tabs>} />
+        <Route path="/app/corpo" element={<Tabs><Body /></Tabs>} />
+        <Route path="/app/perfil" element={<Tabs><Profile /></Tabs>} />
         <Route path="/app/treino/:id" element={<RequireAuth><WorkoutEdit /></RequireAuth>} />
-        <Route path="/app/evolucao" element={<RequireAuth><Progress /></RequireAuth>} />
+        <Route path="/app/evolucao" element={<Tabs><Progress /></Tabs>} />
         <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

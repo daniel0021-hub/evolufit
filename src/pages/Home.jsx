@@ -1,24 +1,47 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { supabase, isConfigured, traduzErro } from '../supabase.js';
+import { traduzErro } from '../supabase.js';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listSessions, saveWorkout, newWorkout, formatDuration } from '../data.js';
+import { listWorkouts, listSessions, saveWorkout, newWorkout, formatDuration, getProfile } from '../data.js';
+
+const WEEK = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+const localDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+function weekDays(sessions) {
+  const today = new Date();
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const trained = new Set(sessions.map((s) => localDay(new Date(s.finished_at))));
+  return WEEK.map((label, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const t = localDay(d);
+    return { label, day: d.getDate(), done: trained.has(t), today: t === localDay(today), future: t > localDay(today) };
+  });
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
 
 export default function Home() {
   const { session } = useSession();
   const navigate = useNavigate();
-  const user = session?.user;
-  const firstName = (user?.user_metadata?.full_name || user?.user_metadata?.name || '').split(' ')[0];
+  const meta = session?.user?.user_metadata || {};
+  const [name, setName] = useState(meta.display_name || meta.full_name || meta.name || '');
+  const firstName = name.trim().split(' ')[0];
 
   const [workouts, setWorkouts] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([listWorkouts(), listSessions(5)])
+    getProfile().then((p) => p.name && setName(p.name)).catch(() => {});
+    Promise.all([listWorkouts(), listSessions(30)])
       .then(([w, s]) => {
         setWorkouts(w);
         setSessions(s);
@@ -45,19 +68,40 @@ export default function Home() {
   const lastByWorkout = {};
   for (const s of sessions) if (s.workout_id && !lastByWorkout[s.workout_id]) lastByWorkout[s.workout_id] = s;
 
+  const week = weekDays(sessions);
+  const weekCount = week.filter((d) => d.done).length;
+
   return (
-    <main className="screen">
+    <main className="screen tab-screen">
       <div className="row-between">
         <Logo />
-        {isConfigured && (
-          <button type="button" className="btn-small" onClick={() => supabase.auth.signOut()}>Sair</button>
-        )}
       </div>
 
       <div className="stack-4">
-        <p className="muted small">{firstName ? `Olá, ${firstName}` : 'Olá!'}</p>
-        <h1 className="title">Seus treinos</h1>
+        <p className="muted">{greeting()}{firstName ? `, ${firstName}` : ''}</p>
+        <h1 className="title">Bora treinar?</h1>
       </div>
+
+      <section className="card week-card" aria-label="Sua semana">
+        <div className="row-between">
+          <span className="strong">Sua semana</span>
+          <span className="muted small">{weekCount} {weekCount === 1 ? 'treino' : 'treinos'}</span>
+        </div>
+        <ol className="week">
+          {week.map((d, i) => (
+            <li key={i} className={`wday${d.done ? ' done' : ''}${d.today ? ' today' : ''}${d.future ? ' future' : ''}`} aria-label={`${d.day}: ${d.done ? 'treinou' : 'sem treino'}`}>
+              <span className="wlabel">{d.label}</span>
+              <span className="wdot">
+                {d.done ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                ) : d.day}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <h2 className="h2">Seus treinos</h2>
 
       {error && <p className="msg error" role="alert">{error}</p>}
 
@@ -114,22 +158,11 @@ export default function Home() {
         Novo treino
       </button>
 
-      <Link to="/app/evolucao" className="card progress-link">
-        <span className="progress-icon" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19l5-6 4 3 7-9" /><path d="M15 7h5v5" /></svg>
-        </span>
-        <span className="grow-min stack-4">
-          <span className="strong">Sua evolução</span>
-          <span className="muted small">Gráfico de carga, 1RM e volume por exercício</span>
-        </span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-      </Link>
-
       {sessions.length > 0 && (
         <section className="stack-12">
           <h2 className="h2">Histórico</h2>
           <ul className="list">
-            {sessions.map((s) => (
+            {sessions.slice(0, 5).map((s) => (
               <li key={s.id} className="history-row">
                 <div className="stack-4">
                   <span className="strong">{s.workout_name}</span>

@@ -83,12 +83,7 @@ export default function Progress() {
   const change = first && lastRow && first.v > 0 ? ((lastRow.v - first.v) / first.v) * 100 : null;
 
   return (
-    <main className="screen">
-      <div className="row-between">
-        <Link to="/app" className="icon-btn" aria-label="Voltar para seus treinos">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-        </Link>
-      </div>
+    <main className="screen tab-screen">
       <h1 className="title">Sua evolução</h1>
 
       {error && <p className="msg error" role="alert">{error}</p>}

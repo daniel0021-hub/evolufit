@@ -6,6 +6,12 @@ App de treino: monte treinos com exercícios, séries e repetições.
 - **Login:** Supabase Auth (e-mail e senha, Google; Apple em breve)
 - **Hospedagem:** Netlify — https://evolufit-treinos.netlify.app
 
+## Banco de dados (Supabase)
+
+Rode no SQL Editor, em ordem:
+1. `supabase/schema.sql` — treinos, histórico, fotos (já inclui o passo 2)
+2. `supabase/002_peso_corporal.sql` — peso corporal (para quem já rodou a versão antiga do schema)
+
 ## Rodar localmente
 
 ```bash
