@@ -1,16 +1,25 @@
-# React + Vite
+# Evolufit
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+App de treino: monte treinos com exercícios, séries e repetições.
 
-Currently, two official plugins are available:
+- **Front-end:** React + Vite
+- **Login:** Supabase Auth (e-mail e senha, Google; Apple em breve)
+- **Hospedagem:** Netlify — https://evolufit-treinos.netlify.app
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Rodar localmente
 
-## React Compiler
+```bash
+cp .env.example .env.local   # preencha com as chaves do Supabase
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Variáveis de ambiente (também na Netlify)
 
-## Expanding the Oxlint configuration
+| Nome | O que é |
+|---|---|
+| `VITE_SUPABASE_URL` | Project URL do Supabase |
+| `VITE_SUPABASE_ANON_KEY` | anon public key do Supabase (pode ficar no navegador) |
+| `VITE_APPLE_ENABLED` | `true` quando o login com Apple estiver configurado |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+Nunca coloque a chave `service_role` do Supabase no front-end.
