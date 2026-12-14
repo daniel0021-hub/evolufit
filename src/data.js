@@ -74,6 +74,13 @@ export async function saveSession(s) {
 }
 
 // Helpers de treino
+// Tipo da série: normal (sem campo), aquecimento ou drop-set.
+export const SET_TYPES = { warmup: { short: 'A', label: 'aquecimento' }, drop: { short: 'D', label: 'drop-set' } };
+export const setLabel = (sets, j) => {
+  const t = sets[j]?.type;
+  if (t) return SET_TYPES[t].short;
+  return String(sets.slice(0, j + 1).filter((x) => !x.type).length);
+};
 export const newSet = (prev) => ({ id: uid(), kg: prev?.kg ?? '', reps: prev?.reps ?? '' });
 export const newExercise = (name = '') => ({ id: uid(), name, rest: 90, sets: [newSet(), newSet(), newSet()] });
 export const newWorkout = () => ({ id: uid(), name: 'Novo treino', exercises: [] });

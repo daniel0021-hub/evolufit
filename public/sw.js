@@ -1,7 +1,7 @@
 // Evolufit: deixa o app abrir rápido e funcionar sem internet (as telas).
 // Os dados continuam vindo do Supabase; nada de dados do usuário fica neste cache.
-const CACHE = 'evolufit-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.svg'];
+const CACHE = 'evolufit-v2';
+const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.png', '/logo-mark.png', '/logo-word.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -33,7 +33,7 @@ self.addEventListener('fetch', (e) => {
   }
 
   // Arquivos do app (têm nome com hash): cache primeiro.
-  if (url.pathname.startsWith('/assets/') || SHELL.includes(url.pathname)) {
+  if (url.pathname.startsWith('/assets/') || (url.pathname !== '/' && SHELL.includes(url.pathname))) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) {

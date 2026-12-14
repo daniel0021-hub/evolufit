@@ -1,10 +1,12 @@
-export default function Logo() {
+// Logo do Evolufit: "full" mostra a marca grande com o nome embaixo (tela de boas-vindas).
+export default function Logo({ full = false }) {
+  if (full) {
+    return <img className="logo-full" src="/logo-full.png" alt="Evolufit" width="720" height="281" />;
+  }
   return (
-    <div className="logo">
-      <div className="logo-mark">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E0F11" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12" /></svg>
-      </div>
-      <span className="logo-text">Evolufit</span>
+    <div className="logo" role="img" aria-label="Evolufit">
+      <img className="logo-mark-img" src="/logo-mark.png" alt="" width="251" height="96" />
+      <img className="logo-word-img" src="/logo-word.png" alt="" width="667" height="72" />
     </div>
   );
 }

@@ -12,7 +12,7 @@ const SETS = [
 export default function Welcome() {
   return (
     <main className="screen">
-      <Logo />
+      <Logo full />
 
       <section className="card" aria-label="Exemplo de treino">
         <div className="card-head">

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import {
   getWorkout, saveWorkout, deleteWorkout, newExercise, newSet, EXERCISE_SUGGESTIONS, formatDuration,
   uploadExercisePhoto, removeExercisePhoto, exerciseFrom,
+  setLabel, SET_TYPES,
 } from '../data.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import { findInLibrary } from '../library.js';
@@ -155,7 +156,8 @@ export default function WorkoutEdit() {
       )}
 
       {workout.exercises.map((e, i) => (
-        <section key={e.id} className="card exercise-card" aria-label={e.name || `Exercício ${i + 1}`}>
+        <Fragment key={e.id}>
+        <section className={`card exercise-card${workout.exercises[i - 1]?.superset ? ' ss-in' : ''}${e.superset ? ' ss-out' : ''}`} aria-label={e.name || `Exercício ${i + 1}`}>
           <div className="exercise-head">
             <label className={`photo-slot${e.photo ? ' has-photo' : ''}`} aria-label={e.photo ? `Trocar foto de ${e.name || 'exercício'}` : `Adicionar foto de ${e.name || 'exercício'}`}>
               <input type="file" accept="image/*" className="sr-only" onChange={(ev) => { pickPhoto(e.id, ev.target.files?.[0]); ev.target.value = ''; }} />
@@ -181,7 +183,12 @@ export default function WorkoutEdit() {
               type="button"
               className="icon-btn small danger"
               aria-label={`Remover ${e.name || 'exercício'}`}
-              onClick={() => update((w) => { w.exercises.splice(i, 1); return w; })}
+              onClick={() => update((w) => {
+                w.exercises.splice(i, 1);
+                const lastEx = w.exercises.at(-1);
+                if (lastEx) lastEx.superset = false;
+                return w;
+              })}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
             </button>
@@ -201,7 +208,18 @@ export default function WorkoutEdit() {
             <span />
             {e.sets.map((s, j) => (
               <div className="set-row" key={s.id}>
-                <span className="set-n">{j + 1}</span>
+                <button
+                  type="button"
+                  className={`set-n set-type${s.type ? ` t-${s.type}` : ''}`}
+                  aria-label={`Série ${j + 1}: ${s.type ? SET_TYPES[s.type].label : 'normal'}. Toque para mudar o tipo`}
+                  onClick={() => ex(i, (x) => {
+                    const cur = x.sets[j].type;
+                    const nextType = !cur ? 'warmup' : cur === 'warmup' && j > 0 ? 'drop' : undefined;
+                    if (nextType) x.sets[j].type = nextType; else delete x.sets[j].type;
+                  })}
+                >
+                  {setLabel(e.sets, j)}
+                </button>
                 <input
                   className="num-input"
                   inputMode="decimal"
@@ -231,6 +249,8 @@ export default function WorkoutEdit() {
             ))}
           </div>
 
+          {i === 0 && <p className="muted small hint">Toque no número da série para marcar <strong className="text-strong">A</strong> (aquecimento) ou <strong className="text-strong">D</strong> (drop-set).</p>}
+
           <div className="row-between">
             <button type="button" className="link-btn" onClick={() => ex(i, (x) => { x.sets.push(newSet(x.sets.at(-1))); })}>
               + Adicionar série
@@ -243,6 +263,18 @@ export default function WorkoutEdit() {
             </label>
           </div>
         </section>
+        {i < workout.exercises.length - 1 && (
+          <button
+            type="button"
+            className={`ss-link${e.superset ? ' on' : ''}`}
+            aria-pressed={!!e.superset}
+            onClick={() => ex(i, (x) => { x.superset = !x.superset; })}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 15l6-6M10 6l1.5-1.5a4.2 4.2 0 0 1 6 6L16 12M8 12l-1.5 1.5a4.2 4.2 0 0 0 6 6L14 18" /></svg>
+            {e.superset ? 'Supersérie: sem descanso entre os dois' : 'Fazer supersérie com o próximo'}
+          </button>
+        )}
+        </Fragment>
       ))}
 
       <button type="button" className="btn btn-outline" onClick={() => setPicking(true)}>

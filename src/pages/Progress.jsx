@@ -4,6 +4,7 @@ import { traduzErro } from '../supabase.js';
 import { listAllSessions, exerciseKey, oneRepMax, toNumber } from '../data.js';
 import LineChart from '../components/LineChart.jsx';
 import Medal from '../components/Medal.jsx';
+import MonthCalendar from '../components/MonthCalendar.jsx';
 import { computeStats, achievementStatus } from '../achievements.js';
 
 function Achievements({ sessions }) {
@@ -147,6 +148,8 @@ export default function Progress() {
             <div className="stat"><span className="stat-value">{totalTime >= 3600 ? `${fmt(totalTime / 3600)}h` : `${Math.round(totalTime / 60)}min`}</span><span className="muted small">treinando</span></div>
           </div>
           <p className="muted small center-text">{fmt(totalVolume)} kg levantados no total</p>
+
+          <MonthCalendar sessions={sessions} />
 
           <div className="field">
             <label htmlFor="ex-select">Exercício</label>

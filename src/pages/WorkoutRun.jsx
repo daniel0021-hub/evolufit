@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
-import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber, listAllSessions, exerciseKey } from '../data.js';
+import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber, listAllSessions, exerciseKey, setLabel } from '../data.js';
 import { computeStats, newlyUnlocked, progressionFor } from '../achievements.js';
 import { findInLibrary } from '../library.js';
 import Medal, { Flame } from '../components/Medal.jsx';
@@ -50,8 +50,9 @@ function startRun(workout) {
       photo: e.photo ?? null,
       rest: e.rest ?? 90,
       suggest: e.suggest ?? null,
+      superset: !!e.superset,
       suggestState: null,
-      sets: e.sets.map((s) => ({ id: s.id, kg: s.kg ?? '', reps: s.reps ?? '', done: false })),
+      sets: e.sets.map((s) => ({ id: s.id, kg: s.kg ?? '', reps: s.reps ?? '', done: false, ...(s.type ? { type: s.type } : {}) })),
     })),
   };
 }
@@ -166,12 +167,27 @@ export default function WorkoutRun() {
     }
     audio.current?.resume?.();
     change((r) => {
-      const s = r.exercises[ei].sets[si];
+      const exr = r.exercises[ei];
+      const s = exr.sets[si];
       s.done = !s.done;
+      if (!s.done) r.hint = null;
       if (s.done && !r.pausedAt) {
-        const rest = r.exercises[ei].rest;
-        r.restEndsAt = Date.now() + rest * 1000;
-        r.restTotal = rest;
+        const nextSet = exr.sets.slice(si + 1).find((x) => !x.done);
+        const nextEx = r.exercises[ei + 1];
+        if (nextSet?.type === 'drop') {
+          // Drop-set: tira peso e continua, sem descanso.
+          r.restEndsAt = null;
+          r.hint = 'Drop-set: diminua a carga e faça a próxima série sem descanso.';
+        } else if (exr.superset && nextEx) {
+          // Supersérie: vai direto para o próximo exercício.
+          r.restEndsAt = null;
+          r.hint = `Supersérie: vá direto para ${nextEx.name}.`;
+        } else {
+          const rest = exr.rest;
+          r.restEndsAt = Date.now() + rest * 1000;
+          r.restTotal = rest;
+          r.hint = null;
+        }
       }
       return r;
     });
@@ -190,6 +206,7 @@ export default function WorkoutRun() {
       const e = r.exercises[ei];
       if (accept && e.suggest) {
         for (const set of e.sets) {
+          if (set.type === 'warmup') continue;
           if (e.suggest.type === 'kg') {
             const kg = toNumber(set.kg);
             if (kg > 0) set.kg = fmtKg(kg + e.suggest.step);
@@ -218,7 +235,7 @@ export default function WorkoutRun() {
     if (doneCount < allSets.length && !window.confirm(`Você fez ${doneCount} de ${allSets.length} séries. Finalizar mesmo assim?`)) return;
     setSaving(true);
     const performed = run.exercises
-      .map((e) => ({ name: e.name, sets: e.sets.filter((s) => s.done).map(({ kg, reps }) => ({ kg, reps })) }))
+      .map((e) => ({ name: e.name, sets: e.sets.filter((s) => s.done).map(({ kg, reps, type }) => (type ? { kg, reps, type } : { kg, reps })) }))
       .filter((e) => e.sets.length);
     const volume = performed.reduce((a, e) => a + e.sets.reduce((b, s) => b + toNumber(s.kg) * toNumber(s.reps), 0), 0);
     const session = {
@@ -378,6 +395,9 @@ export default function WorkoutRun() {
               )}
               <div className="stack-4 grow-min">
                 <span className="card-title">{e.name}</span>
+                {(e.superset || run.exercises[ei - 1]?.superset) && (
+                  <span className="tag ss-tag">Supersérie {e.superset ? `com ${run.exercises[ei + 1]?.name}` : `com ${run.exercises[ei - 1]?.name}`}</span>
+                )}
                 <span className="muted small">
                   {history[exerciseKey(e.name)]?.last
                     ? `Última vez: ${fmtKg(history[exerciseKey(e.name)].last.kg)} kg × ${history[exerciseKey(e.name)].last.reps}`
@@ -410,7 +430,7 @@ export default function WorkoutRun() {
               <span />
               {e.sets.map((s, si) => (
                 <div className={`set-row${s.done ? ' done' : ''}`} key={s.id}>
-                  <span className="set-n">{si + 1}</span>
+                  <span className={`set-n${s.type ? ` set-type t-${s.type}` : ''}`} title={s.type === 'warmup' ? 'Aquecimento' : s.type === 'drop' ? 'Drop-set' : undefined}>{setLabel(e.sets, si)}</span>
                   <input
                     className="num-input"
                     inputMode="decimal"
@@ -454,6 +474,7 @@ export default function WorkoutRun() {
 
       <div className="bottom-bar">
         {toast && <p className="toast" role="status">{toast}</p>}
+        {!toast && run.hint && restLeft === null && <p className="toast hint-toast" role="status">{run.hint}</p>}
         {restLeft !== null && restLeft > 0 && (
           <div className="rest-bar" role="timer" aria-label="Descanso">
             <div className="rest-fill" style={{ width: `${restPct}%` }} />
