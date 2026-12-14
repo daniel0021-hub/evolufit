@@ -1,11 +1,27 @@
 import { useMemo, useState } from 'react';
 import Sheet from './Sheet.jsx';
 import { MUSCLES, searchLibrary } from '../library.js';
+import { guideFor } from '../exerciseGuide.js';
+import { GuideBody } from './ExerciseDemo.jsx';
 
 export default function ExercisePicker({ onPick, onClose }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState('');
   const results = useMemo(() => searchLibrary(q, muscle), [q, muscle]);
+  const [preview, setPreview] = useState(null);
+
+  if (preview) {
+    return (
+      <Sheet title={preview.name} onClose={onClose}>
+        <button type="button" className="link-btn small-link back-link" onClick={() => setPreview(null)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          Voltar para a lista
+        </button>
+        <GuideBody name={preview.name} />
+        <button type="button" className="btn btn-primary" onClick={() => onPick(preview)}>Adicionar ao treino</button>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet title="Adicionar exercício" onClose={onClose}>
@@ -23,9 +39,13 @@ export default function ExercisePicker({ onPick, onClose }) {
       </div>
       <ul className="pick-list">
         {results.map((e) => (
-          <li key={e.name}>
-            <button type="button" className="pick-row" onClick={() => onPick(e)}>
-              <span className="muscle-badge" aria-hidden="true">{e.muscle.slice(0, 2)}</span>
+          <li key={e.name} className="pick-item">
+            {guideFor(e.name) && (
+              <button type="button" className="guide-thumb" onClick={() => setPreview(e)} aria-label={`Ver como fazer ${e.name}`}>
+                <img src={guideFor(e.name).images[1]} alt="" loading="lazy" width="52" height="52" />
+              </button>
+            )}
+            <button type="button" className="pick-row" onClick={() => onPick(e)} aria-label={`Adicionar ${e.name}`}>
               <span className="grow-min stack-0">
                 <span className="strong">{e.name}</span>
                 <span className="muted small">{e.muscle} · {e.equipment}</span>

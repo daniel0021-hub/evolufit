@@ -5,6 +5,13 @@ import { getWorkout, saveWorkout, saveSession, formatDuration, toNumber, listAll
 import { computeStats, newlyUnlocked, progressionFor } from '../achievements.js';
 import { findInLibrary } from '../library.js';
 import Medal, { Flame } from '../components/Medal.jsx';
+import ExerciseDemo, { HowToButton } from '../components/ExerciseDemo.jsx';
+import Sheet from '../components/Sheet.jsx';
+import PlateCalc from '../components/PlateCalc.jsx';
+import { guideFor } from '../exerciseGuide.js';
+
+// Exercícios em que se montam anilhas (barra ou aparelho carregado com anilhas).
+const usesPlates = (name) => findInLibrary(name)?.equipment === 'Barra' || /leg press|hack|smith|cavalinho/i.test(name || '');
 
 const fmtKg = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
 const equipmentOf = (name) => findInLibrary(name)?.equipment;
@@ -83,6 +90,8 @@ export default function WorkoutRun() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [bigPhoto, setBigPhoto] = useState(null);
+  const [demo, setDemo] = useState(null);
+  const [plates, setPlates] = useState(null);
   const [history, setHistory] = useState({});
   const [allSessions, setAllSessions] = useState([]);
   const audio = useRef(null);
@@ -388,9 +397,13 @@ export default function WorkoutRun() {
         return (
           <section key={e.id} className={`card exercise-card${exDone ? ' ex-done' : ''}`} aria-label={e.name}>
             <div className="run-ex-head">
-              {e.photo && (
+              {e.photo ? (
                 <button type="button" className="photo-thumb" aria-label={`Ver foto de ${e.name}`} onClick={() => setBigPhoto(e)}>
                   <img src={e.photo} alt="" />
+                </button>
+              ) : guideFor(e.name) && (
+                <button type="button" className="guide-thumb" aria-label={`Como fazer ${e.name}`} onClick={() => setDemo(e.name)}>
+                  <img src={guideFor(e.name).images[1]} alt="" width="52" height="52" />
                 </button>
               )}
               <div className="stack-4 grow-min">
@@ -404,6 +417,19 @@ export default function WorkoutRun() {
                     : 'Primeira vez'} · descanso {formatDuration(e.rest)}
                 </span>
               </div>
+            </div>
+            <div className="ex-tools">
+              <HowToButton name={e.name} onOpen={setDemo} />
+              {usesPlates(e.name) && (
+                <button
+                  type="button"
+                  className="howto-btn"
+                  onClick={() => setPlates({ name: e.name, kg: toNumber((e.sets.find((s) => !s.done) || e.sets.at(-1))?.kg) || '' })}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12h20" /><rect x="5" y="6" width="3" height="12" rx="1" /><rect x="16" y="6" width="3" height="12" rx="1" /></svg>
+                  Anilhas
+                </button>
+              )}
             </div>
             {e.suggest && !e.suggestState && (
               <div className="suggest" role="note">
@@ -465,6 +491,12 @@ export default function WorkoutRun() {
 
       <button type="button" className="link-btn danger center-self" onClick={discard}>Descartar treino</button>
 
+      {demo && <ExerciseDemo name={demo} onClose={() => setDemo(null)} />}
+      {plates && (
+        <Sheet title={`Anilhas · ${plates.name}`} onClose={() => setPlates(null)}>
+          <PlateCalc initialKg={plates.kg} />
+        </Sheet>
+      )}
       {bigPhoto && (
         <div className="photo-viewer" role="dialog" aria-modal="true" aria-label={`Foto de ${bigPhoto.name}`} onClick={() => setBigPhoto(null)}>
           <img src={bigPhoto.photo} alt={`Foto do exercício ${bigPhoto.name}`} />

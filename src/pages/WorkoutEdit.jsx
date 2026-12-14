@@ -8,6 +8,7 @@ import {
 } from '../data.js';
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import { findInLibrary } from '../library.js';
+import ExerciseDemo, { HowToButton } from '../components/ExerciseDemo.jsx';
 
 const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
 
@@ -19,6 +20,7 @@ export default function WorkoutEdit() {
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [demo, setDemo] = useState(null);
   const saveTimer = useRef(null);
   const pending = useRef(null);
   const current = useRef(null);
@@ -194,10 +196,12 @@ export default function WorkoutEdit() {
             </button>
           </div>
 
-          {(e.muscle || findInLibrary(e.name)?.muscle || e.photo) && (
+          {(e.muscle || findInLibrary(e.name)?.muscle || e.photo || e.name?.trim()) && (
             <div className="row-left">
               {(e.muscle || findInLibrary(e.name)?.muscle) && <span className="tag">{e.muscle || findInLibrary(e.name).muscle}</span>}
               {e.photo && <button type="button" className="link-btn small-link" onClick={() => clearPhoto(i)}>Remover foto</button>}
+              <span className="grow" />
+              <HowToButton name={e.name} onOpen={setDemo} />
             </div>
           )}
 
@@ -283,6 +287,8 @@ export default function WorkoutEdit() {
       </button>
 
       <button type="button" className="link-btn danger center-self" onClick={remove}>Excluir treino</button>
+
+      {demo && <ExerciseDemo name={demo} onClose={() => setDemo(null)} />}
 
       {picking && (
         <ExercisePicker
