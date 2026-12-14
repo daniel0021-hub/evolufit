@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listAllSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate } from '../data.js';
+import { listWorkouts, listAllSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan } from '../data.js';
 import TemplatePicker from '../components/TemplatePicker.jsx';
+import AIBuilder from '../components/AIBuilder.jsx';
 import { findInLibrary } from '../library.js';
 import { computeStats, achievementStatus } from '../achievements.js';
 import { Flame } from '../components/Medal.jsx';
@@ -43,6 +44,7 @@ export default function Home() {
   const [sessions, setSessions] = useState([]);
   const [error, setError] = useState('');
   const [picker, setPicker] = useState(false);
+  const [ai, setAi] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -82,6 +84,22 @@ export default function Home() {
       if (created.length === 1) return navigate(`/app/treino/${created[0].id}`);
       setWorkouts(await listWorkouts());
       setNotice(`${t.name}: ${created.length} treinos criados. Toque em um para ajustar as cargas.`);
+    } catch (e) {
+      setError(traduzErro(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function fromPlan(plan) {
+    setBusy(true);
+    setError('');
+    try {
+      const created = workoutsFromPlan(plan, findInLibrary);
+      for (const w of created) await saveWorkout(w);
+      setAi(false);
+      setWorkouts(await listWorkouts());
+      setNotice(`${plan.nome_plano}: ${created.length} ${created.length === 1 ? 'treino criado' : 'treinos criados'}. Toque em um para ajustar as cargas.`);
     } catch (e) {
       setError(traduzErro(e));
     } finally {
@@ -200,7 +218,8 @@ export default function Home() {
 
       {notice && <p className="msg info" role="status">{notice}</p>}
 
-      {picker && <TemplatePicker busy={busy} onClose={() => setPicker(false)} onBlank={create} onTemplate={fromTemplate} />}
+      {picker && <TemplatePicker busy={busy} onClose={() => setPicker(false)} onBlank={create} onTemplate={fromTemplate} onAI={() => { setPicker(false); setAi(true); }} />}
+      {ai && <AIBuilder busy={busy} onClose={() => setAi(false)} onSave={fromPlan} />}
 
       <button type="button" className="btn btn-outline" onClick={() => setPicker(true)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

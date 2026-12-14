@@ -1,9 +1,18 @@
 import Sheet from './Sheet.jsx';
 import { TEMPLATES } from '../library.js';
+import { Sparkle } from './AIBuilder.jsx';
 
-export default function TemplatePicker({ onBlank, onTemplate, onClose, busy }) {
+export default function TemplatePicker({ onBlank, onTemplate, onAI, onClose, busy }) {
   return (
     <Sheet title="Novo treino" onClose={onClose}>
+      <button type="button" className="pick-row card-like ai-row" onClick={onAI} disabled={busy}>
+        <span className="muscle-badge ai-badge" aria-hidden="true"><Sparkle size={20} /></span>
+        <span className="grow-min stack-0">
+          <span className="strong">Montar com IA</span>
+          <span className="muted small">Responda 6 perguntas e receba um plano completo</span>
+        </span>
+      </button>
+
       <button type="button" className="pick-row card-like" onClick={onBlank} disabled={busy}>
         <span className="muscle-badge" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>

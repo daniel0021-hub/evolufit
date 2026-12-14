@@ -273,6 +273,46 @@ export function exerciseFrom(item, sets = 3, reps = '') {
   };
 }
 
+// Plano da IA (ou do gerador local) -> treinos do app.
+export function workoutsFromPlan(plan, findInLibrary) {
+  return plan.treinos.map((t) => ({
+    id: uid(),
+    name: t.nome,
+    exercises: t.exercicios.map((e) => {
+      const lib = findInLibrary(e.nome);
+      const ex = exerciseFrom(lib ?? { name: e.nome, rest: e.descanso_seg }, e.series, e.reps);
+      ex.rest = e.descanso_seg;
+      if (e.aquecimento) ex.sets.unshift({ id: uid(), kg: '', reps: '12', type: 'warmup' });
+      if (e.drop_na_ultima && ex.sets.length > 1) ex.sets[ex.sets.length - 1].type = 'drop';
+      if (e.superserie_com_proximo) ex.superset = true;
+      return ex;
+    }),
+  }));
+}
+
+// Pede um plano para a IA. Sem login configurado (modo demonstração), usa o gerador local.
+export async function generatePlanAI(answers) {
+  if (!isConfigured) {
+    const err = new Error('NO_AI');
+    err.code = 'NO_AI';
+    throw err;
+  }
+  const { data } = await supabase.auth.getSession();
+  const res = await fetch('/api/gerar-treino', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: JSON.stringify(answers),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(json.error || 'A IA está indisponível agora.');
+    err.code = json.code || (res.status === 404 ? 'NO_AI' : 'AI_ERROR');
+    err.status = res.status;
+    throw err;
+  }
+  return json;
+}
+
 export function workoutsFromTemplate(template, findInLibrary) {
   return template.workouts.map((w) => ({
     id: uid(),
