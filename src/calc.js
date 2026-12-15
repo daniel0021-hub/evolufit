@@ -34,6 +34,7 @@ export function bestLifts(sessions) {
   const best = new Map();
   for (const s of sessions) {
     for (const e of s.exercises || []) {
+      if (e.kind && e.kind !== 'reps') continue;
       for (const set of e.sets || []) {
         if (set.type === 'warmup') continue;
         const reps = Number(set.reps);

@@ -4,7 +4,7 @@ import { MUSCLES, searchLibrary } from '../library.js';
 import { guideFor } from '../exerciseGuide.js';
 import { GuideBody } from './ExerciseDemo.jsx';
 
-export default function ExercisePicker({ onPick, onClose }) {
+export default function ExercisePicker({ onPick, onClose, title = 'Adicionar exercício', actionLabel = 'Adicionar ao treino' }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState('');
   const results = useMemo(() => searchLibrary(q, muscle), [q, muscle]);
@@ -18,13 +18,13 @@ export default function ExercisePicker({ onPick, onClose }) {
           Voltar para a lista
         </button>
         <GuideBody name={preview.name} />
-        <button type="button" className="btn btn-primary" onClick={() => onPick(preview)}>Adicionar ao treino</button>
+        <button type="button" className="btn btn-primary" onClick={() => onPick(preview)}>{actionLabel}</button>
       </Sheet>
     );
   }
 
   return (
-    <Sheet title="Adicionar exercício" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="picker-top">
       <div className="field">
         <label htmlFor="ex-search" className="sr-only">Buscar exercício</label>

@@ -113,9 +113,10 @@ export function loadStep(equipment, kg) {
 // Decide a sugestão para a próxima vez: todas as séries planejadas feitas,
 // e cada uma com pelo menos as repetições planejadas.
 export function progressionFor(plannedAll, performedAll, equipment) {
-  // Só as séries normais contam (aquecimento e drop-set ficam de fora).
-  const planned = plannedAll.filter((x) => !x.type);
-  const performed = performedAll.filter((x) => !x.type);
+  // Só as séries de trabalho contam (aquecimento e drop-set ficam de fora; até a falha conta).
+  const work = (x) => !x.type || x.type === 'failure';
+  const planned = plannedAll.filter(work);
+  const performed = performedAll.filter(work);
   const target = planned.map((s) => toNumber(s.reps));
   if (!planned.length || target.some((r) => !r)) return null;
   if (performed.length < planned.length) return null;

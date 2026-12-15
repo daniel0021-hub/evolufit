@@ -3,7 +3,12 @@
 
 export const MUSCLES = ['Peito', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Pernas', 'Glúteos', 'Panturrilha', 'Abdômen', 'Cardio'];
 
-const ex = (name, muscle, equipment, rest = 90) => ({ name, muscle, equipment, rest });
+// kind: como o exercício é medido. reps = carga e repetições; time = tempo; cardio = minutos e km.
+const TIME = new Set(['Prancha', 'Pular corda']);
+const ex = (name, muscle, equipment, rest = 90) => ({
+  name, muscle, equipment, rest,
+  kind: TIME.has(name) ? 'time' : muscle === 'Cardio' ? 'cardio' : 'reps',
+});
 
 export const LIBRARY = [
   ex('Supino reto', 'Peito', 'Barra', 120),

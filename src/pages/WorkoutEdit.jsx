@@ -9,8 +9,9 @@ import {
 import ExercisePicker from '../components/ExercisePicker.jsx';
 import { findInLibrary } from '../library.js';
 import ExerciseDemo, { HowToButton } from '../components/ExerciseDemo.jsx';
-
-const REST_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+import SetInputs from '../components/SetInputs.jsx';
+import { ExerciseMenu, MoreButton } from '../components/Menus.jsx';
+import { kindOf, KINDS, blankSet, nextSetType, REST_OPTIONS } from '../sets.js';
 
 export default function WorkoutEdit() {
   const { id } = useParams();
@@ -21,6 +22,8 @@ export default function WorkoutEdit() {
   const [uploading, setUploading] = useState(null);
   const [picking, setPicking] = useState(false);
   const [demo, setDemo] = useState(null);
+  const [exMenu, setExMenu] = useState(null);
+  const [noteOpen, setNoteOpen] = useState(null);
   const saveTimer = useRef(null);
   const pending = useRef(null);
   const current = useRef(null);
@@ -104,6 +107,37 @@ export default function WorkoutEdit() {
     removeExercisePhoto(old).catch(() => {});
   }
 
+  function removeExercise(i) {
+    update((w) => {
+      if (w.exercises[i - 1]?.superset && !w.exercises[i].superset) w.exercises[i - 1].superset = false;
+      w.exercises.splice(i, 1);
+      const lastEx = w.exercises.at(-1);
+      if (lastEx) lastEx.superset = false;
+      return w;
+    });
+  }
+
+  function moveExercise(i, dir) {
+    update((w) => {
+      const j = i + dir;
+      if (j < 0 || j >= w.exercises.length) return w;
+      [w.exercises[i], w.exercises[j]] = [w.exercises[j], w.exercises[i]];
+      w.exercises[i].superset = false;
+      w.exercises[j].superset = false;
+      if (w.exercises[Math.min(i, j) - 1]) w.exercises[Math.min(i, j) - 1].superset = false;
+      return w;
+    });
+  }
+
+  function changeKind(i, kind) {
+    ex(i, (x) => {
+      if (kindOf(x) === kind) return;
+      x.kind = kind;
+      delete x.suggest;
+      x.sets = x.sets.map((s) => ({ id: s.id, ...blankSet(kind), ...(s.type ? { type: s.type } : {}) }));
+    });
+  }
+
   async function remove() {
     if (!window.confirm(`Excluir o treino "${workout.name}"? Isso não pode ser desfeito.`)) return;
     clearTimeout(saveTimer.current);
@@ -157,7 +191,10 @@ export default function WorkoutEdit() {
         <p className="muted">Toque em "Adicionar exercício" para escolher na biblioteca. Cada um já vem com 3 séries para você ajustar a carga e as repetições.</p>
       )}
 
-      {workout.exercises.map((e, i) => (
+      {workout.exercises.map((e, i) => {
+        const kind = kindOf(e);
+        const [c1, c2] = KINDS[kind].cols;
+        return (
         <Fragment key={e.id}>
         <section className={`card exercise-card${workout.exercises[i - 1]?.superset ? ' ss-in' : ''}${e.superset ? ' ss-out' : ''}`} aria-label={e.name || `Exercício ${i + 1}`}>
           <div className="exercise-head">
@@ -181,19 +218,7 @@ export default function WorkoutEdit() {
               autoFocus={!e.name}
               onChange={(ev) => ex(i, (x) => { x.name = ev.target.value; })}
             />
-            <button
-              type="button"
-              className="icon-btn small danger"
-              aria-label={`Remover ${e.name || 'exercício'}`}
-              onClick={() => update((w) => {
-                w.exercises.splice(i, 1);
-                const lastEx = w.exercises.at(-1);
-                if (lastEx) lastEx.superset = false;
-                return w;
-              })}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
-            </button>
+            <MoreButton label={`Opções de ${e.name || 'exercício'}`} onClick={() => setExMenu(i)} />
           </div>
 
           {(e.muscle || findInLibrary(e.name)?.muscle || e.photo || e.name?.trim()) && (
@@ -205,10 +230,27 @@ export default function WorkoutEdit() {
             </div>
           )}
 
+          {(e.note || noteOpen === e.id) && (
+            <div className="field">
+              <label htmlFor={`note-${e.id}`} className="sr-only">Anotação de {e.name || 'exercício'}</label>
+              <textarea
+                id={`note-${e.id}`}
+                className="note-input"
+                rows={2}
+                maxLength={300}
+                autoFocus={noteOpen === e.id && !e.note}
+                placeholder="Ex.: banco na posição 4, pegada fechada"
+                value={e.note || ''}
+                onChange={(ev) => ex(i, (x) => { x.note = ev.target.value; })}
+                onBlur={() => { setNoteOpen(null); if (!e.note?.trim()) ex(i, (x) => { delete x.note; }); }}
+              />
+            </div>
+          )}
+
           <div className="set-grid">
             <span className="th">SÉRIE</span>
-            <span className="th">CARGA (KG)</span>
-            <span className="th">REPS</span>
+            <span className="th">{c1 === 'KG' ? 'CARGA (KG)' : c1}</span>
+            <span className="th">{c2}</span>
             <span />
             {e.sets.map((s, j) => (
               <div className="set-row" key={s.id}>
@@ -217,29 +259,13 @@ export default function WorkoutEdit() {
                   className={`set-n set-type${s.type ? ` t-${s.type}` : ''}`}
                   aria-label={`Série ${j + 1}: ${s.type ? SET_TYPES[s.type].label : 'normal'}. Toque para mudar o tipo`}
                   onClick={() => ex(i, (x) => {
-                    const cur = x.sets[j].type;
-                    const nextType = !cur ? 'warmup' : cur === 'warmup' && j > 0 ? 'drop' : undefined;
+                    const nextType = nextSetType(x.sets[j].type, j);
                     if (nextType) x.sets[j].type = nextType; else delete x.sets[j].type;
                   })}
                 >
                   {setLabel(e.sets, j)}
                 </button>
-                <input
-                  className="num-input"
-                  inputMode="decimal"
-                  placeholder="0"
-                  aria-label={`Carga da série ${j + 1}`}
-                  value={s.kg}
-                  onChange={(ev) => ex(i, (x) => { x.sets[j].kg = ev.target.value.replace(/[^\d.,]/g, ''); })}
-                />
-                <input
-                  className="num-input"
-                  inputMode="numeric"
-                  placeholder="0"
-                  aria-label={`Repetições da série ${j + 1}`}
-                  value={s.reps}
-                  onChange={(ev) => ex(i, (x) => { x.sets[j].reps = ev.target.value.replace(/\D/g, ''); })}
-                />
+                <SetInputs kind={kind} set={s} label={`Série ${j + 1}`} onChange={(patch) => ex(i, (x) => { Object.assign(x.sets[j], patch); })} />
                 <button
                   type="button"
                   className="icon-btn tiny"
@@ -253,16 +279,16 @@ export default function WorkoutEdit() {
             ))}
           </div>
 
-          {i === 0 && <p className="muted small hint">Toque no número da série para marcar <strong className="text-strong">A</strong> (aquecimento) ou <strong className="text-strong">D</strong> (drop-set).</p>}
+          {i === 0 && <p className="muted small hint">Toque no número da série para marcar <strong className="text-strong">A</strong> (aquecimento), <strong className="text-strong">D</strong> (drop-set) ou <strong className="text-strong">F</strong> (até a falha).</p>}
 
           <div className="row-between">
-            <button type="button" className="link-btn" onClick={() => ex(i, (x) => { x.sets.push(newSet(x.sets.at(-1))); })}>
+            <button type="button" className="link-btn" onClick={() => ex(i, (x) => { x.sets.push(newSet(x.sets.at(-1), kind)); })}>
               + Adicionar série
             </button>
             <label className="rest-select">
               <span className="muted small">Descanso</span>
               <select value={e.rest} onChange={(ev) => ex(i, (x) => { x.rest = Number(ev.target.value); })}>
-                {REST_OPTIONS.map((r) => <option key={r} value={r}>{formatDuration(r)}</option>)}
+                {REST_OPTIONS.map((r) => <option key={r} value={r}>{r ? formatDuration(r) : 'Sem'}</option>)}
               </select>
             </label>
           </div>
@@ -279,7 +305,8 @@ export default function WorkoutEdit() {
           </button>
         )}
         </Fragment>
-      ))}
+        );
+      })}
 
       <button type="button" className="btn btn-outline" onClick={() => setPicking(true)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -289,6 +316,19 @@ export default function WorkoutEdit() {
       <button type="button" className="link-btn danger center-self" onClick={remove}>Excluir treino</button>
 
       {demo && <ExerciseDemo name={demo} onClose={() => setDemo(null)} />}
+      {exMenu !== null && workout.exercises[exMenu] && (
+        <ExerciseMenu
+          exercise={workout.exercises[exMenu]}
+          kind={kindOf(workout.exercises[exMenu])}
+          index={exMenu}
+          count={workout.exercises.length}
+          onClose={() => setExMenu(null)}
+          onNote={() => setNoteOpen(workout.exercises[exMenu].id)}
+          onMove={(dir) => moveExercise(exMenu, dir)}
+          onKind={(k) => changeKind(exMenu, k)}
+          onRemove={() => removeExercise(exMenu)}
+        />
+      )}
 
       {picking && (
         <ExercisePicker

@@ -475,3 +475,53 @@ span.set-type { display: inline-flex; align-items: center; justify-content: cent
 .lift-rm { white-space: nowrap; font-family: 'Space Grotesk', sans-serif; font-size: 18px; }
 .tools-link { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
 .back-link { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; }
+
+/* ---- Treino: coluna Anterior, menus, anotações (v1.1) ---- */
+.set-grid.run { grid-template-columns: 40px minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr) 44px; gap: 8px 8px; }
+.set-grid.run .num-input { padding: 0 8px; text-align: center; }
+.set-n-btn { position: relative; height: 40px; width: 40px; justify-self: center; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text); font: 700 16px 'Space Grotesk', sans-serif; cursor: pointer; padding: 0; }
+.set-n-btn:not(.set-type):hover { border-color: var(--line-strong); }
+button.set-n-btn.set-type { height: 40px; width: 40px; }
+.set-type.t-failure { color: #8FB8FF; border: 1px solid rgba(143,184,255,.5); background: rgba(143,184,255,.1); }
+.rpe-badge { position: absolute; right: -6px; top: -6px; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--text); color: var(--bg); font: 700 10px/18px Inter, sans-serif; }
+.prev-btn { height: 44px; min-width: 0; border: none; border-radius: 10px; background: transparent; color: var(--muted); font: 500 12px Inter, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; cursor: pointer; }
+.prev-btn:not(:disabled):hover { color: var(--text); background: var(--surface-2); }
+.prev-btn:disabled { cursor: default; color: #5B6068; }
+.add-set-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: 44px; border-radius: 12px; border: 1px dashed var(--line-strong); background: transparent; color: var(--muted); font: 600 14px Inter, sans-serif; cursor: pointer; }
+.add-set-btn:hover { color: var(--text); border-color: #4A4F57; }
+.ex-note { display: flex; gap: 8px; align-items: flex-start; text-align: left; width: 100%; padding: 10px 12px; border-radius: 12px; border: none; background: rgba(255,176,32,.08); color: #F2D9A6; font: 400 14px/1.4 Inter, sans-serif; cursor: pointer; min-height: 44px; }
+.ex-note svg { flex: none; margin-top: 2px; color: #FFB020; }
+.note-edit { display: flex; gap: 8px; align-items: flex-end; }
+.note-input { flex: 1; min-width: 0; resize: vertical; border-radius: 12px; border: 1px solid var(--accent); background: var(--surface-2); color: var(--text); padding: 10px 12px; font: 400 15px/1.4 Inter, sans-serif; }
+.note-input:focus { outline: none; }
+.menu-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 10px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--text); text-align: left; text-decoration: none; font: 400 15px Inter, sans-serif; cursor: pointer; }
+.menu-row:hover { background: var(--surface); color: var(--text); }
+.menu-row.on { border-color: var(--accent); background: rgba(198,244,50,.06); }
+.menu-row:disabled { opacity: .45; cursor: default; background: transparent; }
+.menu-row.danger, .menu-row.danger .menu-icon { color: var(--danger); }
+.menu-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.menu-field { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 10px; }
+.select.compact { width: auto; max-width: 56%; height: 44px; border-radius: 12px; font-size: 15px; }
+.set-type.static { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line-strong); font: 700 15px 'Space Grotesk', sans-serif; }
+.rpe-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rpe-chip { height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text); font: 600 15px Inter, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; }
+.rpe-chip.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.rpe-help { margin: 0; color: var(--muted); min-height: 20px; }
+.danger-outline { color: var(--danger); border-color: rgba(255,138,128,.4); }
+.danger-outline:hover { color: var(--danger); border-color: var(--danger); }
+.danger-outline:disabled { opacity: .45; }
+
+/* ---- Página do exercício ---- */
+.pr-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+.pr-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pr-value { font: 700 24px 'Space Grotesk', sans-serif; letter-spacing: -.3px; font-variant-numeric: tabular-nums; }
+.repmax-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.repmax-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); padding: 0 0 8px; letter-spacing: .04em; text-transform: uppercase; }
+.repmax-table td { padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.repmax-table td.muted { font-size: 13px; }
+.ex-hist { gap: 10px; }
+.hist-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hist-sets li { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.set-type.static.small { width: 28px; height: 28px; font-size: 13px; border-radius: 8px; }
+.grow-right { margin-left: auto; }
+.hist-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(255,176,32,.08); color: #F2D9A6; }

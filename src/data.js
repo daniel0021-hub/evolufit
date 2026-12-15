@@ -1,6 +1,8 @@
 // Acesso aos dados. Com Supabase configurado, salva na nuvem (tabelas em supabase/schema.sql).
 // Sem Supabase (modo demonstração), salva só neste aparelho (localStorage).
 import { supabase, isConfigured } from './supabase.js';
+import { blankSet } from './sets.js';
+export { SET_TYPES, setLabel } from './sets.js';
 
 const LS_KEY = 'evolufit-demo';
 export const uid = () => crypto.randomUUID();
@@ -75,13 +77,7 @@ export async function saveSession(s) {
 
 // Helpers de treino
 // Tipo da série: normal (sem campo), aquecimento ou drop-set.
-export const SET_TYPES = { warmup: { short: 'A', label: 'aquecimento' }, drop: { short: 'D', label: 'drop-set' } };
-export const setLabel = (sets, j) => {
-  const t = sets[j]?.type;
-  if (t) return SET_TYPES[t].short;
-  return String(sets.slice(0, j + 1).filter((x) => !x.type).length);
-};
-export const newSet = (prev) => ({ id: uid(), kg: prev?.kg ?? '', reps: prev?.reps ?? '' });
+export const newSet = (prev, kind = 'reps') => ({ id: uid(), ...blankSet(kind, prev) });
 export const newExercise = (name = '') => ({ id: uid(), name, rest: 90, sets: [newSet(), newSet(), newSet()] });
 export const newWorkout = () => ({ id: uid(), name: 'Novo treino', exercises: [] });
 
@@ -268,8 +264,10 @@ export function exerciseFrom(item, sets = 3, reps = '') {
     id: uid(),
     name: item.name,
     muscle: item.muscle,
+    ...(item.kind && item.kind !== 'reps' ? { kind: item.kind } : {}),
     rest: item.rest ?? 90,
-    sets: Array.from({ length: sets }, () => ({ id: uid(), kg: '', reps: reps === '' ? '' : String(reps) })),
+    sets: Array.from({ length: sets }, () =>
+      item.kind && item.kind !== 'reps' ? { id: uid(), ...blankSet(item.kind) } : { id: uid(), kg: '', reps: reps === '' ? '' : String(reps) }),
   };
 }
 

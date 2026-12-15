@@ -59,8 +59,8 @@ const num = (v) => Math.round(v * 10) / 10;
 const fmt = (v) => num(v).toLocaleString('pt-BR');
 
 function sessionStats(session, key) {
-  const ex = (session.exercises || []).filter((e) => exerciseKey(e.name) === key);
-  const sets = ex.flatMap((e) => e.sets || []).map((s) => ({ kg: toNumber(s.kg), reps: toNumber(s.reps) }));
+  const ex = (session.exercises || []).filter((e) => exerciseKey(e.name) === key && (!e.kind || e.kind === 'reps'));
+  const sets = ex.flatMap((e) => e.sets || []).filter((x) => x.type !== 'warmup').map((s) => ({ kg: toNumber(s.kg), reps: toNumber(s.reps) }));
   if (!sets.length) return null;
   const top = sets.reduce((a, s) => (s.kg > a.kg || (s.kg === a.kg && s.reps > a.reps) ? s : a), sets[0]);
   return {
@@ -200,6 +200,12 @@ export default function Progress() {
               )}
               <p className="muted small">{m.help} Recorde: <strong className="text-strong">{fmt(record.v)} {m.unit}</strong> em {dateFmt.format(record.t)}.</p>
             </section>
+          )}
+
+          {selected && (
+            <Link to={`/app/exercicio/${encodeURIComponent(selected.name)}`} className="btn btn-outline">
+              Recordes e histórico de {selected.name}
+            </Link>
           )}
 
           <section className="stack-12">
