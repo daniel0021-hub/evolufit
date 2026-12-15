@@ -1,6 +1,6 @@
 // Evolufit: deixa o app abrir rápido e funcionar sem internet (as telas).
 // Os dados continuam vindo do Supabase; nada de dados do usuário fica neste cache.
-const CACHE = 'evolufit-v5';
+const CACHE = 'evolufit-v6';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.png', '/logo-mark.png', '/logo-word.png'];
 
 self.addEventListener('install', (e) => {

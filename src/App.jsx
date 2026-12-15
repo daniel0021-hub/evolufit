@@ -9,6 +9,8 @@ import WorkoutRun from './pages/WorkoutRun.jsx';
 import Progress from './pages/Progress.jsx';
 import Tools from './pages/Tools.jsx';
 import ExerciseDetail from './pages/ExerciseDetail.jsx';
+import Muscles from './pages/Muscles.jsx';
+import MonthSummary from './pages/MonthSummary.jsx';
 import Body from './pages/Body.jsx';
 import Profile from './pages/Profile.jsx';
 import TabBar from './components/TabBar.jsx';
@@ -76,6 +78,8 @@ export default function App() {
         <Route path="/app/evolucao" element={<Tabs><Progress /></Tabs>} />
         <Route path="/app/calculadoras" element={<RequireAuth><Tools /></RequireAuth>} />
         <Route path="/app/exercicio/:nome" element={<RequireAuth><ExerciseDetail /></RequireAuth>} />
+        <Route path="/app/musculos" element={<RequireAuth><Muscles /></RequireAuth>} />
+        <Route path="/app/resumo" element={<RequireAuth><MonthSummary /></RequireAuth>} />
         <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

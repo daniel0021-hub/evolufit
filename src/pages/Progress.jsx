@@ -54,6 +54,7 @@ const METRICS = [
   { id: 'volume', label: 'Volume', unit: 'kg', help: 'Soma de carga × repetições de todas as séries do exercício.' },
 ];
 
+const monthLabelFmt = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 const num = (v) => Math.round(v * 10) / 10;
 const fmt = (v) => num(v).toLocaleString('pt-BR');
@@ -126,10 +127,32 @@ export default function Progress() {
   const record = rows.reduce((a, r) => (!a || r.v > a.v ? r : a), null);
   const change = first && lastRow && first.v > 0 ? ((lastRow.v - first.v) / first.v) * 100 : null;
 
+  const ml = monthLabelFmt.format(new Date());
+  const monthLabel = ml[0].toUpperCase() + ml.slice(1);
   return (
     <main className="screen tab-screen">
       <h1 className="title">Sua evolução</h1>
 
+      <Link to="/app/resumo" className="card tools-link">
+        <span className="reminder-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6" /></svg>
+        </span>
+        <span className="grow-min stack-0">
+          <span className="strong">Resumo do mês</span>
+          <span className="muted small">{monthLabel}: treinos, recordes e comparação</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </Link>
+      <Link to="/app/musculos" className="card tools-link">
+        <span className="reminder-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="4.5" r="2" /><path d="M6 8.5l6 1.5 6-1.5M12 10v5M12 15l-3 6M12 15l3 6" /></svg>
+        </span>
+        <span className="grow-min stack-0">
+          <span className="strong">Músculos</span>
+          <span className="muted small">Mapa do corpo e séries por músculo na semana</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      </Link>
       <Link to="/app/calculadoras" className="card tools-link">
         <span className="reminder-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2" /></svg>

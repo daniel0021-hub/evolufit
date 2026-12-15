@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listAllSessions, saveWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan } from '../data.js';
+import { listWorkouts, listAllSessions, saveWorkout, deleteWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan } from '../data.js';
 import TemplatePicker from '../components/TemplatePicker.jsx';
 import AIBuilder from '../components/AIBuilder.jsx';
 import { findInLibrary } from '../library.js';
@@ -108,6 +108,18 @@ export default function Home() {
   }
 
   // Treinos iniciados e não finalizados (guardados no aparelho).
+  async function removeWorkout(w) {
+    if (!window.confirm(`Apagar o treino "${w.name || 'Sem nome'}"? O histórico dos treinos já feitos continua salvo.`)) return;
+    try {
+      await deleteWorkout(w.id);
+      localStorage.removeItem(`evolufit-run-${w.id}`);
+      setWorkouts((list) => list.filter((x) => x.id !== w.id));
+      setNotice(`Treino "${w.name || 'Sem nome'}" apagado.`);
+    } catch (e) {
+      setError(traduzErro(e));
+    }
+  }
+
   const running = (workouts || []).filter((w) => localStorage.getItem(`evolufit-run-${w.id}`));
 
   const lastByWorkout = {};
@@ -116,6 +128,18 @@ export default function Home() {
   const week = weekDays(sessions);
   const weekCount = week.filter((d) => d.done).length;
   const stats = computeStats(sessions);
+  // Nos primeiros 7 dias do mês, convida a ver o resumo do mês anterior.
+  const lastMonth = (() => {
+    const now = new Date();
+    if (now.getDate() > 7) return null;
+    const pm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const count = sessions.filter((x) => {
+      const d = new Date(x.finished_at);
+      return d.getFullYear() === pm.getFullYear() && d.getMonth() === pm.getMonth();
+    }).length;
+    if (!count) return null;
+    return { key: `${pm.getFullYear()}-${String(pm.getMonth() + 1).padStart(2, '0')}`, name: new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(pm), count };
+  })();
   const unlocked = achievementStatus(stats).filter((a) => a.done).length;
 
   return (
@@ -164,6 +188,19 @@ export default function Home() {
         )}
       </section>
 
+      {lastMonth && (
+        <Link to={`/app/resumo?mes=${lastMonth.key}`} className="card tools-link month-teaser">
+          <span className="reminder-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6" /></svg>
+          </span>
+          <span className="grow-min stack-0">
+            <span className="strong">Seu resumo de {lastMonth.name} está pronto</span>
+            <span className="muted small">{lastMonth.count} {lastMonth.count === 1 ? 'treino' : 'treinos'} no mês. Veja recordes e músculos.</span>
+          </span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        </Link>
+      )}
+
       <h2 className="h2">Seus treinos</h2>
 
       {error && <p className="msg error" role="alert">{error}</p>}
@@ -201,6 +238,9 @@ export default function Home() {
                     {last && ` · último: ${dateFmt.format(new Date(last.finished_at))}`}
                   </span>
                 </Link>
+                <button type="button" className="icon-btn small delete-btn" aria-label={`Apagar ${w.name || 'treino'}`} onClick={() => removeWorkout(w)}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+                </button>
                 <Link
                   to={`/app/treino/${w.id}/iniciar`}
                   className={`play-btn${nEx === 0 ? ' disabled' : ''}`}
