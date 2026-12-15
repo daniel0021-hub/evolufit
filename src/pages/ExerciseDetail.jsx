@@ -8,6 +8,8 @@ import { KINDS, fmtSet, fmtTime, parseTime, setLabel, isWorkSet } from '../sets.
 import LineChart from '../components/LineChart.jsx';
 import { GuideBody } from '../components/ExerciseDemo.jsx';
 import { guideFor } from '../exerciseGuide.js';
+import { usePlan, planState } from '../plan.jsx';
+import { ProLock } from '../components/ProGate.jsx';
 
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 const fmt = (v, d = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -144,6 +146,7 @@ export default function ExerciseDetail() {
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState('');
   const [metricId, setMetricId] = useState(null);
+  const pro = planState(usePlan().plan).pro;
 
   useEffect(() => {
     listAllSessions().then(setSessions).catch((e) => { setSessions([]); setError(traduzErro(e)); });
@@ -247,6 +250,8 @@ export default function ExerciseDetail() {
             ))}
           </ul>
         </section>
+      ) : !pro ? (
+        <ProLock feature="graficos" />
       ) : (
         <>
           <Records kind={kind} rows={kindRows} />

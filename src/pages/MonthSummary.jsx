@@ -5,6 +5,8 @@ import { listAllSessions, listWorkouts, exerciseKey, toNumber, formatDuration } 
 import { isWorkSet } from '../sets.js';
 import { setsByMuscle, customMuscles, cardioTotals, GROUPS, labelOf } from '../muscles.js';
 import MuscleMap from '../components/MuscleMap.jsx';
+import { usePlan, planState } from '../plan.jsx';
+import { ProLock } from '../components/ProGate.jsx';
 
 const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long' });
 const monthYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
@@ -72,6 +74,7 @@ export default function MonthSummary() {
   const [sessions, setSessions] = useState(null);
   const [custom, setCustom] = useState({});
   const [error, setError] = useState('');
+  const pro = planState(usePlan().plan).pro;
 
   useEffect(() => {
     listAllSessions().then(setSessions).catch((e) => { setSessions([]); setError(traduzErro(e)); });
@@ -136,7 +139,9 @@ export default function MonthSummary() {
 
       {error && <p className="msg error" role="alert">{error}</p>}
 
-      {!data ? (
+      {!pro ? (
+        <ProLock feature="resumo" />
+      ) : !data ? (
         <div className="center-pad"><div className="spinner" aria-label="Carregando" /></div>
       ) : data.st.count === 0 ? (
         <section className="card empty">

@@ -60,9 +60,23 @@ async function userFromToken(req) {
   return res.ok ? res.json() : null;
 }
 
+// A IA é do Pro: pergunta ao banco o plano de quem está logado.
+async function isPro(req) {
+  const url = Netlify.env.get('VITE_SUPABASE_URL') || 'https://qmxcqvpccynavambhpmj.supabase.co';
+  const key = Netlify.env.get('VITE_SUPABASE_ANON_KEY') || 'sb_publishable_aaVjK2m9hgpincyZwRRcuQ_geSJx4kR';
+  const res = await fetch(`${url}/rest/v1/rpc/meu_plano`, {
+    method: 'POST',
+    headers: { Authorization: req.headers.get('authorization') || '', apikey: key, 'content-type': 'application/json' },
+    body: '{}',
+  });
+  if (!res.ok) return false;
+  return (await res.json())?.pro === true;
+}
+
 export default async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'Use POST.' }, { status: 405 });
   if (!(await userFromToken(req))) return Response.json({ error: 'Entre na sua conta para usar a IA.' }, { status: 401 });
+  if (!(await isPro(req))) return Response.json({ error: 'A IA que monta o treino é do Evolufit Pro.', code: 'PRO' }, { status: 402 });
   if (!Netlify.env.get('ANTHROPIC_API_KEY')) return Response.json({ error: 'IA indisponível no momento.', code: 'NO_AI' }, { status: 503 });
 
   const body = await req.json().catch(() => ({}));

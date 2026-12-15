@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
+import { usePlan, planState, FREE_WORKOUTS } from '../plan.jsx';
+import { ProBadge } from '../components/ProGate.jsx';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
 import { listWorkouts, listAllSessions, saveWorkout, deleteWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan } from '../data.js';
@@ -47,6 +49,14 @@ export default function Home() {
   const [ai, setAi] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const st = planState(usePlan().plan);
+  // Plano grátis: confere se ainda cabem n treinos; se não, leva para a tela do Pro.
+  const fits = (n = 1) => {
+    if (st.pro || (workouts?.length ?? 0) + n <= FREE_WORKOUTS) return true;
+    setPicker(false);
+    navigate('/app/pro?de=treinos');
+    return false;
+  };
 
   useEffect(() => {
     getProfile().then((p) => p.name && setName(p.name)).catch(() => {});
@@ -62,6 +72,7 @@ export default function Home() {
   }, []);
 
   async function create() {
+    if (!fits(1)) return;
     try {
       setBusy(true);
       const w = newWorkout();
@@ -79,6 +90,7 @@ export default function Home() {
     setError('');
     try {
       const created = workoutsFromTemplate(t, findInLibrary);
+      if (!fits(created.length)) return;
       for (const w of created) await saveWorkout(w);
       setPicker(false);
       if (created.length === 1) return navigate(`/app/treino/${created[0].id}`);
@@ -96,6 +108,7 @@ export default function Home() {
     setError('');
     try {
       const created = workoutsFromPlan(plan, findInLibrary);
+      if (!fits(created.length)) return;
       for (const w of created) await saveWorkout(w);
       setAi(false);
       setWorkouts(await listWorkouts());
@@ -188,6 +201,21 @@ export default function Home() {
         )}
       </section>
 
+      {st.kind === 'trial' && (
+        <Link to="/app/pro" className="trial-banner">
+          <ProBadge />
+          <span className="grow-min small">Teste grátis do Pro: {st.daysLeft === 1 ? 'falta 1 dia' : `faltam ${st.daysLeft} dias`}</span>
+          <span className="small strong">Ver planos</span>
+        </Link>
+      )}
+      {st.kind === 'free' && st.trialEnded && (
+        <Link to="/app/pro" className="trial-banner ended">
+          <ProBadge />
+          <span className="grow-min small">Seu teste do Pro acabou. Assine e continue com tudo liberado.</span>
+          <span className="small strong">Assinar</span>
+        </Link>
+      )}
+
       {lastMonth && (
         <Link to={`/app/resumo?mes=${lastMonth.key}`} className="card tools-link month-teaser">
           <span className="reminder-icon" aria-hidden="true">
@@ -258,10 +286,16 @@ export default function Home() {
 
       {notice && <p className="msg info" role="status">{notice}</p>}
 
-      {picker && <TemplatePicker busy={busy} onClose={() => setPicker(false)} onBlank={create} onTemplate={fromTemplate} onAI={() => { setPicker(false); setAi(true); }} />}
+      {picker && <TemplatePicker busy={busy} onClose={() => setPicker(false)} onBlank={create} onTemplate={fromTemplate} onAI={() => { setPicker(false); if (st.pro) setAi(true); else navigate('/app/pro?de=ia'); }} />}
       {ai && <AIBuilder busy={busy} onClose={() => setAi(false)} onSave={fromPlan} />}
 
-      <button type="button" className="btn btn-outline" onClick={() => setPicker(true)}>
+      {!st.pro && workouts?.length > 0 && (
+        <p className="muted small center-text">
+          Plano grátis: {Math.min(workouts.length, FREE_WORKOUTS)} de {FREE_WORKOUTS} treinos.{' '}
+          {workouts.length >= FREE_WORKOUTS && <Link to="/app/pro?de=treinos" className="link-accent">Treinos ilimitados no Pro</Link>}
+        </p>
+      )}
+      <button type="button" className="btn btn-outline" onClick={() => (fits(1) ? setPicker(true) : null)}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         Novo treino
       </button>

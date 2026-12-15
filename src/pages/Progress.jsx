@@ -6,6 +6,8 @@ import LineChart from '../components/LineChart.jsx';
 import Medal from '../components/Medal.jsx';
 import MonthCalendar from '../components/MonthCalendar.jsx';
 import { computeStats, achievementStatus } from '../achievements.js';
+import { usePlan, planState } from '../plan.jsx';
+import { ProLock, ProBadge } from '../components/ProGate.jsx';
 
 function Achievements({ sessions }) {
   useEffect(() => {
@@ -127,6 +129,7 @@ export default function Progress() {
   const record = rows.reduce((a, r) => (!a || r.v > a.v ? r : a), null);
   const change = first && lastRow && first.v > 0 ? ((lastRow.v - first.v) / first.v) * 100 : null;
 
+  const pro = planState(usePlan().plan).pro;
   const ml = monthLabelFmt.format(new Date());
   const monthLabel = ml[0].toUpperCase() + ml.slice(1);
   return (
@@ -138,7 +141,7 @@ export default function Progress() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6" /></svg>
         </span>
         <span className="grow-min stack-0">
-          <span className="strong">Resumo do mês</span>
+          <span className="strong">Resumo do mês {!pro && <ProBadge />}</span>
           <span className="muted small">{monthLabel}: treinos, recordes e comparação</span>
         </span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -148,7 +151,7 @@ export default function Progress() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="4.5" r="2" /><path d="M6 8.5l6 1.5 6-1.5M12 10v5M12 15l-3 6M12 15l3 6" /></svg>
         </span>
         <span className="grow-min stack-0">
-          <span className="strong">Músculos</span>
+          <span className="strong">Músculos {!pro && <ProBadge />}</span>
           <span className="muted small">Mapa do corpo e séries por músculo na semana</span>
         </span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
@@ -202,7 +205,8 @@ export default function Progress() {
             ))}
           </div>
 
-          {rows.length > 0 && (
+          {!pro && rows.length > 0 && <ProLock feature="graficos" compact />}
+          {pro && rows.length > 0 && (
             <section className="card chart-card">
               <div className="row-between chart-head">
                 <div className="stack-4">

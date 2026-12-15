@@ -14,6 +14,8 @@ import MonthSummary from './pages/MonthSummary.jsx';
 import Body from './pages/Body.jsx';
 import Profile from './pages/Profile.jsx';
 import TabBar from './components/TabBar.jsx';
+import Pro from './pages/Pro.jsx';
+import { PlanProvider } from './plan.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
 export const useSession = () => useContext(SessionContext);
@@ -62,6 +64,7 @@ export default function App() {
 
   return (
     <SessionContext.Provider value={{ session, loading }}>
+      <PlanProvider session={session}>
       {!isConfigured && (
         <div className="config-banner" role="status">
           Modo demonstração: o login ainda não está ligado e os dados ficam só neste aparelho.
@@ -80,9 +83,11 @@ export default function App() {
         <Route path="/app/exercicio/:nome" element={<RequireAuth><ExerciseDetail /></RequireAuth>} />
         <Route path="/app/musculos" element={<RequireAuth><Muscles /></RequireAuth>} />
         <Route path="/app/resumo" element={<RequireAuth><MonthSummary /></RequireAuth>} />
+        <Route path="/app/pro" element={<RequireAuth><Pro /></RequireAuth>} />
         <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </PlanProvider>
     </SessionContext.Provider>
   );
 }

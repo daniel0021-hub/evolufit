@@ -4,8 +4,11 @@ import { getProfile, saveProfile, listWeights, bmiInfo, toNumber } from '../data
 import { Link } from 'react-router-dom';
 import InstallApp from '../components/InstallApp.jsx';
 import ReminderCard from '../components/ReminderCard.jsx';
+import ProGate, { ProBadge } from '../components/ProGate.jsx';
+import { usePlan, planState } from '../plan.jsx';
 
 export default function Profile() {
+  const st = planState(usePlan().plan);
   const [p, setP] = useState(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -82,7 +85,16 @@ export default function Profile() {
             );
           })()}
 
-          <ReminderCard />
+          <Link to="/app/pro" className="card tools-link plan-card">
+            <ProBadge />
+            <span className="grow-min stack-0">
+              <span className="strong">{{ founder: 'Pro de fundador', paid: 'Evolufit Pro', trial: 'Teste grátis do Pro', pro: 'Evolufit Pro', free: 'Plano grátis', loading: 'Seu plano' }[st.kind]}</span>
+              <span className="muted small">{{ founder: 'Tudo liberado, para sempre', paid: 'Gerenciar assinatura', trial: `${st.daysLeft === 1 ? 'Falta 1 dia' : `Faltam ${st.daysLeft} dias`}. Ver planos`, pro: 'Tudo liberado', free: 'Conheça o Pro', loading: '' }[st.kind]}</span>
+            </span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </Link>
+
+          <ProGate feature="lembrete" compact><ReminderCard /></ProGate>
 
           <InstallApp />
 
@@ -91,7 +103,7 @@ export default function Profile() {
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 1.2</p>
+          <p className="muted small center-text">Evolufit · versão 1.3</p>
         </>
       )}
     </main>

@@ -4,6 +4,8 @@ import { traduzErro } from '../supabase.js';
 import { listAllSessions, listWorkouts } from '../data.js';
 import { setsByMuscle, customMuscles, GROUPS, TARGET, labelOf } from '../muscles.js';
 import MuscleMap from '../components/MuscleMap.jsx';
+import { usePlan, planState } from '../plan.jsx';
+import { ProLock } from '../components/ProGate.jsx';
 
 const fmt = (v) => (Math.round(v * 10) / 10).toLocaleString('pt-BR');
 const PERIODS = [
@@ -26,6 +28,7 @@ export default function Muscles() {
   const [custom, setCustom] = useState({});
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
+  const pro = planState(usePlan().plan).pro;
 
   useEffect(() => {
     listAllSessions().then(setSessions).catch((e) => { setSessions([]); setError(traduzErro(e)); });
@@ -70,7 +73,9 @@ export default function Muscles() {
 
       {error && <p className="msg error" role="alert">{error}</p>}
 
-      {!data ? (
+      {!pro ? (
+        <ProLock feature="musculos" />
+      ) : !data ? (
         <div className="center-pad"><div className="spinner" aria-label="Carregando" /></div>
       ) : data.count === 0 ? (
         <section className="card empty">

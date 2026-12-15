@@ -17,6 +17,7 @@ const MESSAGES = {
   'Email not confirmed': 'Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.',
   'User already registered': 'Já existe uma conta com esse e-mail. Tente entrar.',
   'Password should be at least 6 characters.': 'A senha precisa ter pelo menos 8 caracteres.',
+  LIMITE_PLANO_GRATIS: 'No plano grátis você pode ter até 3 treinos. Apague um ou assine o Pro para ter treinos ilimitados.',
 };
 
 export function traduzErro(error) {

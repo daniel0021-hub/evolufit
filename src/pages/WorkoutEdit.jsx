@@ -10,6 +10,7 @@ import ExercisePicker from '../components/ExercisePicker.jsx';
 import { findInLibrary } from '../library.js';
 import ExerciseDemo, { HowToButton } from '../components/ExerciseDemo.jsx';
 import SetInputs from '../components/SetInputs.jsx';
+import { usePlan, planState } from '../plan.jsx';
 import { ExerciseMenu, MoreButton } from '../components/Menus.jsx';
 import { kindOf, KINDS, blankSet, nextSetType, REST_OPTIONS } from '../sets.js';
 
@@ -23,6 +24,7 @@ export default function WorkoutEdit() {
   const [picking, setPicking] = useState(false);
   const [demo, setDemo] = useState(null);
   const [exMenu, setExMenu] = useState(null);
+  const pro = planState(usePlan().plan).pro;
   const [noteOpen, setNoteOpen] = useState(null);
   const saveTimer = useRef(null);
   const pending = useRef(null);
@@ -198,16 +200,23 @@ export default function WorkoutEdit() {
         <Fragment key={e.id}>
         <section className={`card exercise-card${workout.exercises[i - 1]?.superset ? ' ss-in' : ''}${e.superset ? ' ss-out' : ''}`} aria-label={e.name || `Exercício ${i + 1}`}>
           <div className="exercise-head">
-            <label className={`photo-slot${e.photo ? ' has-photo' : ''}`} aria-label={e.photo ? `Trocar foto de ${e.name || 'exercício'}` : `Adicionar foto de ${e.name || 'exercício'}`}>
-              <input type="file" accept="image/*" className="sr-only" onChange={(ev) => { pickPhoto(e.id, ev.target.files?.[0]); ev.target.value = ''; }} />
-              {uploading === e.id ? (
-                <span className="spinner small" aria-label="Enviando foto" />
-              ) : e.photo ? (
-                <img src={e.photo} alt="" />
-              ) : (
+            {!pro && !e.photo ? (
+              <Link to="/app/pro?de=fotos" className="photo-slot locked" aria-label="Fotos nos exercícios: recurso do Pro">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
-              )}
-            </label>
+                <span className="photo-lock" aria-hidden="true">PRO</span>
+              </Link>
+            ) : (
+              <label className={`photo-slot${e.photo ? ' has-photo' : ''}`} aria-label={e.photo ? `Trocar foto de ${e.name || 'exercício'}` : `Adicionar foto de ${e.name || 'exercício'}`}>
+                <input type="file" accept="image/*" className="sr-only" onChange={(ev) => { pickPhoto(e.id, ev.target.files?.[0]); ev.target.value = ''; }} />
+                {uploading === e.id ? (
+                  <span className="spinner small" aria-label="Enviando foto" />
+                ) : e.photo ? (
+                  <img src={e.photo} alt="" />
+                ) : (
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                )}
+              </label>
+            )}
             <label htmlFor={`exn-${e.id}`} className="sr-only">Nome do exercício</label>
             <input
               id={`exn-${e.id}`}
