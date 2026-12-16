@@ -120,7 +120,7 @@ export default function Auth({ mode }) {
       </form>
 
       {isSignup && (
-        <p className="terms">Ao continuar, você concorda com os <a href="#">Termos de uso</a> e a <a href="#">Política de privacidade</a>.</p>
+        <p className="terms">Ao continuar, você concorda com os <Link to="/termos">Termos de uso</Link> e a <Link to="/privacidade">Política de privacidade</Link>.</p>
       )}
 
       <div className="grow" />

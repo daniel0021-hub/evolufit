@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { traduzErro } from '../supabase.js';
 import { usePlan, planState, FREE_WORKOUTS } from '../plan.jsx';
 import { ProBadge } from '../components/ProGate.jsx';
 import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
-import { listWorkouts, listAllSessions, saveWorkout, deleteWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan } from '../data.js';
+import { listWorkouts, listAllSessions, saveWorkout, deleteWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan, isOnboarded } from '../data.js';
 import TemplatePicker from '../components/TemplatePicker.jsx';
 import AIBuilder from '../components/AIBuilder.jsx';
 import { findInLibrary } from '../library.js';
@@ -48,7 +48,8 @@ export default function Home() {
   const [picker, setPicker] = useState(false);
   const [ai, setAi] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [notice, setNotice] = useState(params.get('bemvindo') ? 'Treinos salvos. Toque em um treino e depois em Iniciar para começar.' : '');
   const st = planState(usePlan().plan);
   // Plano grátis: confere se ainda cabem n treinos; se não, leva para a tela do Pro.
   const fits = (n = 1) => {
@@ -60,8 +61,11 @@ export default function Home() {
 
   useEffect(() => {
     getProfile().then((p) => p.name && setName(p.name)).catch(() => {});
-    Promise.all([listWorkouts(), listAllSessions()])
-      .then(([w, all]) => {
+    if (params.get('bemvindo')) setParams({}, { replace: true });
+    Promise.all([listWorkouts(), listAllSessions(), isOnboarded().catch(() => true)])
+      .then(([w, all, onboarded]) => {
+        // Conta nova, sem nada: primeiros passos.
+        if (!w.length && !all.length && !onboarded) return navigate('/app/comecar', { replace: true });
         setWorkouts(w);
         setSessions([...all].reverse());
       })

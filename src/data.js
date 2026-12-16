@@ -318,3 +318,93 @@ export function workoutsFromTemplate(template, findInLibrary) {
     exercises: w.items.map(([name, sets, reps]) => exerciseFrom(findInLibrary(name) ?? { name, rest: 90 }, sets, reps)),
   }));
 }
+
+// ---- Seus dados (LGPD): baixar e excluir ----
+function download(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function collectData() {
+  const [profile, workouts, sessions] = await Promise.all([getProfile(), listWorkouts(), listAllSessions()]);
+  const weights = await listWeights().catch(() => []);
+  let assinatura = null;
+  if (isConfigured) {
+    const { data } = await supabase.rpc('meu_plano');
+    assinatura = data ?? null;
+  }
+  return { profile, workouts, sessions, weights, assinatura };
+}
+
+/** Baixa um arquivo JSON com tudo o que a conta tem. */
+export async function exportDataJSON() {
+  const d = await collectData();
+  const out = {
+    app: 'Evolufit',
+    exportado_em: new Date().toISOString(),
+    perfil: d.profile,
+    assinatura: d.assinatura,
+    treinos: d.workouts,
+    historico: d.sessions,
+    peso_corporal: d.weights,
+  };
+  download(`evolufit-dados-${todayISO()}.json`, JSON.stringify(out, null, 2), 'application/json');
+}
+
+const csvCell = (v) => {
+  const s = v == null ? '' : String(v);
+  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** Baixa o histórico de séries numa planilha (CSV, separado por ponto e vírgula, abre no Excel). */
+export async function exportHistoryCSV() {
+  const sessions = await listAllSessions();
+  const rows = [['data', 'treino', 'exercicio', 'serie', 'tipo', 'carga_kg', 'reps', 'segundos', 'minutos', 'distancia_km', 'rpe']];
+  for (const s of sessions) {
+    const date = (s.finished_at || '').slice(0, 10);
+    for (const ex of s.exercises || []) {
+      (ex.sets || []).forEach((set, i) => {
+        rows.push([date, s.workout_name, ex.name, i + 1, set.type || 'normal', set.kg, set.reps, set.secs, set.min, set.km, set.rpe]);
+      });
+    }
+  }
+  const text = '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\n');
+  download(`evolufit-historico-${todayISO()}.csv`, text, 'text/csv;charset=utf-8');
+}
+
+/** Exclui a conta e todos os dados. Na demonstração, limpa o aparelho. */
+export async function deleteAccount() {
+  if (!isConfigured) {
+    Object.keys(localStorage).filter((k) => k.startsWith('evolufit')).forEach((k) => localStorage.removeItem(k));
+    return;
+  }
+  const { data, error } = await supabase.functions.invoke('conta', { body: { action: 'excluir', confirmar: 'EXCLUIR' } });
+  if (error) {
+    let msg = 'Não foi possível excluir a conta agora. Tente de novo.';
+    try { msg = (await error.context.json()).error || msg; } catch { /* sem corpo */ }
+    throw new Error(msg);
+  }
+  if (!data?.ok) throw new Error('Não foi possível excluir a conta agora. Tente de novo.');
+  Object.keys(localStorage).filter((k) => k.startsWith('evolufit')).forEach((k) => localStorage.removeItem(k));
+  await supabase.auth.signOut().catch(() => {});
+}
+
+// ---- Primeiros passos ----
+const ONBOARD_KEY = 'evolufit-onboarded';
+
+export async function isOnboarded() {
+  if (!isConfigured) return localStorage.getItem(ONBOARD_KEY) === '1';
+  const { data } = await supabase.auth.getUser();
+  return !!data.user?.user_metadata?.onboarded;
+}
+
+export async function setOnboarded() {
+  if (!isConfigured) { localStorage.setItem(ONBOARD_KEY, '1'); return; }
+  await supabase.auth.updateUser({ data: { onboarded: true } });
+}

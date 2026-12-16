@@ -3,7 +3,7 @@ import Sheet from './Sheet.jsx';
 import { generatePlanAI } from '../data.js';
 import { generateLocal } from '../generator.js';
 
-const QUESTIONS = [
+export const QUESTIONS = [
   { key: 'objetivo', label: 'Qual é o seu objetivo?', options: ['Hipertrofia', 'Força', 'Emagrecimento', 'Condicionamento'] },
   { key: 'nivel', label: 'Qual é o seu nível?', options: ['Iniciante', 'Intermediário', 'Avançado'] },
   { key: 'dias', label: 'Quantos dias por semana?', options: [2, 3, 4, 5, 6] },
@@ -12,13 +12,47 @@ const QUESTIONS = [
   { key: 'foco', label: 'Quer dar foco em algo?', options: ['Equilibrado', 'Parte de cima', 'Pernas e glúteos', 'Braços', 'Abdômen'] },
 ];
 
-const DEFAULTS = { objetivo: 'Hipertrofia', nivel: 'Iniciante', dias: 3, minutos: 60, equipamento: 'Academia completa', foco: 'Equilibrado', observacoes: '' };
+export const DEFAULTS = { objetivo: 'Hipertrofia', nivel: 'Iniciante', dias: 3, minutos: 60, equipamento: 'Academia completa', foco: 'Equilibrado', observacoes: '' };
 
 export function Sparkle({ size = 18 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
     </svg>
+  );
+}
+
+/** Plano montado (pela IA ou pelas regras do app), para revisar antes de salvar. */
+export function PlanPreview({ plan, note }) {
+  return (
+    <>
+      <div className="stack-4">
+        <span className="tag ai-tag">{plan.local ? 'Plano automático' : <><Sparkle size={14} /> Feito pela IA</>}</span>
+        <span className="h2">{plan.nome_plano}</span>
+        <p className="muted small">{plan.resumo}</p>
+      </div>
+      {note && <p className="msg info small">{note}</p>}
+      {plan.treinos.map((t) => (
+        <section key={t.nome} className="card ai-workout">
+          <span className="strong">{t.nome}</span>
+          <ol className="ai-ex">
+            {t.exercicios.map((e, i) => (
+              <li key={i} className={e.superserie_com_proximo ? 'ss' : ''}>
+                <span className="grow-min">{e.nome}</span>
+                <span className="muted small nowrap">
+                  {e.series}×{e.reps}{e.aquecimento ? ' · +aquec.' : ''}{e.drop_na_ultima ? ' · drop' : ''}{e.superserie_com_proximo ? ' · supersérie' : ''}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+      {plan.dicas?.length > 0 && (
+        <ul className="ai-tips">
+          {plan.dicas.map((d) => <li key={d} className="small">{d}</li>)}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -79,32 +113,7 @@ export default function AIBuilder({ onClose, onSave, busy }) {
 
       {step === 'plan' && plan && (
         <>
-          <div className="stack-4">
-            <span className="tag ai-tag">{plan.local ? 'Plano automático' : <><Sparkle size={14} /> Feito pela IA</>}</span>
-            <span className="h2">{plan.nome_plano}</span>
-            <p className="muted small">{plan.resumo}</p>
-          </div>
-          {note && <p className="msg info small">{note}</p>}
-          {plan.treinos.map((t) => (
-            <section key={t.nome} className="card ai-workout">
-              <span className="strong">{t.nome}</span>
-              <ol className="ai-ex">
-                {t.exercicios.map((e, i) => (
-                  <li key={i} className={e.superserie_com_proximo ? 'ss' : ''}>
-                    <span className="grow-min">{e.nome}</span>
-                    <span className="muted small nowrap">
-                      {e.series}×{e.reps}{e.aquecimento ? ' · +aquec.' : ''}{e.drop_na_ultima ? ' · drop' : ''}{e.superserie_com_proximo ? ' · supersérie' : ''}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
-          {plan.dicas?.length > 0 && (
-            <ul className="ai-tips">
-              {plan.dicas.map((d) => <li key={d} className="small">{d}</li>)}
-            </ul>
-          )}
+          <PlanPreview plan={plan} note={note} />
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onSave(plan)}>
             {busy ? 'Salvando…' : `Salvar ${plan.treinos.length} ${plan.treinos.length === 1 ? 'treino' : 'treinos'}`}
           </button>

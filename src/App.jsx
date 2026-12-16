@@ -15,6 +15,8 @@ import Body from './pages/Body.jsx';
 import Profile from './pages/Profile.jsx';
 import TabBar from './components/TabBar.jsx';
 import Pro from './pages/Pro.jsx';
+import Onboarding from './pages/Onboarding.jsx';
+import { Terms, Privacy } from './pages/Legal.jsx';
 import { PlanProvider } from './plan.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
@@ -74,6 +76,9 @@ export default function App() {
         <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
         <Route path="/criar-conta" element={<GuestOnly><Auth mode="signup" /></GuestOnly>} />
         <Route path="/entrar" element={<GuestOnly><Auth mode="login" /></GuestOnly>} />
+        <Route path="/termos" element={<Terms />} />
+        <Route path="/privacidade" element={<Privacy />} />
+        <Route path="/app/comecar" element={<RequireAuth><Onboarding /></RequireAuth>} />
         <Route path="/app" element={<Tabs><Home /></Tabs>} />
         <Route path="/app/corpo" element={<Tabs><Body /></Tabs>} />
         <Route path="/app/perfil" element={<Tabs><Profile /></Tabs>} />

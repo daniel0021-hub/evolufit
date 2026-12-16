@@ -3,6 +3,7 @@ import { supabase, isConfigured, traduzErro } from '../supabase.js';
 import { getProfile, saveProfile, listWeights, bmiInfo, toNumber } from '../data.js';
 import { Link } from 'react-router-dom';
 import InstallApp from '../components/InstallApp.jsx';
+import DataCard from '../components/DataCard.jsx';
 import ReminderCard from '../components/ReminderCard.jsx';
 import ProGate, { ProBadge } from '../components/ProGate.jsx';
 import { usePlan, planState } from '../plan.jsx';
@@ -98,12 +99,14 @@ export default function Profile() {
 
           <InstallApp />
 
+          <DataCard />
+
           <div className="grow" />
 
           {isConfigured && (
             <button type="button" className="btn btn-outline" onClick={() => supabase.auth.signOut()}>Sair da conta</button>
           )}
-          <p className="muted small center-text">Evolufit · versão 1.3</p>
+          <p className="muted small center-text">Evolufit · versão 1.4</p>
         </>
       )}
     </main>
