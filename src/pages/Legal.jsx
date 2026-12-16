@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
 
 // E-mail de contato mostrado nas páginas. Vazio: as páginas indicam o próprio app.
-export const CONTATO = '';
+export const CONTATO = 'evolufittreino@gmail.com';
 export const ATUALIZADO = '16 de dezembro de 2026';
 
 function Contato() {
