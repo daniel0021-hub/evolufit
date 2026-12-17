@@ -229,10 +229,10 @@ export default function ExerciseDetail() {
           <ul className="list">
             {[...rows].reverse().map((r) => (
               <li key={(r.s.id ?? r.s.finished_at) + r.kind} className="card ex-hist">
-                <div className="row-between">
+                <Link to={`/app/historico/${r.s.id}`} className="row-between plain-link" aria-label={`Abrir o treino de ${dateFmt.format(r.t)}`}>
                   <span className="strong">{dateFmt.format(r.t)}</span>
-                  <span className="muted small">{r.s.workout_name}</span>
-                </div>
+                  <span className="muted small">{r.s.workout_name} ›</span>
+                </Link>
                 <ol className="hist-sets">
                   {r.sets.map((x, i) => (
                     <li key={i}>

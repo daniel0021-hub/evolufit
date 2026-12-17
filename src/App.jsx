@@ -16,6 +16,8 @@ import Profile from './pages/Profile.jsx';
 import TabBar from './components/TabBar.jsx';
 import Pro from './pages/Pro.jsx';
 import Onboarding from './pages/Onboarding.jsx';
+import History from './pages/History.jsx';
+import SessionDetail from './pages/SessionDetail.jsx';
 import { Terms, Privacy } from './pages/Legal.jsx';
 import { PlanProvider } from './plan.jsx';
 import SyncBanner from './components/SyncBanner.jsx';
@@ -90,6 +92,8 @@ export default function App() {
         <Route path="/app/exercicio/:nome" element={<RequireAuth><ExerciseDetail /></RequireAuth>} />
         <Route path="/app/musculos" element={<RequireAuth><Muscles /></RequireAuth>} />
         <Route path="/app/resumo" element={<RequireAuth><MonthSummary /></RequireAuth>} />
+        <Route path="/app/historico" element={<RequireAuth><History /></RequireAuth>} />
+        <Route path="/app/historico/:id" element={<RequireAuth><SessionDetail /></RequireAuth>} />
         <Route path="/app/pro" element={<RequireAuth><Pro /></RequireAuth>} />
         <Route path="/app/treino/:id/iniciar" element={<RequireAuth><WorkoutRun /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />

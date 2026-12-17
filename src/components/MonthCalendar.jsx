@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { formatDuration } from '../data.js';
 
@@ -84,15 +85,17 @@ export default function MonthCalendar({ sessions }) {
           <span className="small strong cap">{dayFmt.format(picked)}</span>
           <ul className="list tight">
             {pickedList.map((s, i) => (
-              <li key={s.id ?? i} className="row-between">
-                <span className="row-left nowrap"><span className="cal-tag solo">{workoutTag(s.workout_name)}</span>{s.workout_name}</span>
-                <span className="muted small">{formatDuration(s.duration_seconds)} · {Math.round(s.volume_kg || 0).toLocaleString('pt-BR')} kg</span>
+              <li key={s.id ?? i}>
+                <Link to={`/app/historico/${s.id}`} className="row-between cal-link">
+                  <span className="row-left nowrap"><span className="cal-tag solo">{workoutTag(s.workout_name)}</span>{s.workout_name}</span>
+                  <span className="muted small">{formatDuration(s.duration_seconds)} · {Math.round(s.volume_kg || 0).toLocaleString('pt-BR')} kg</span>
+                </Link>
               </li>
             ))}
           </ul>
         </div>
       )}
-      {!picked && monthCount > 0 && <p className="muted small">Toque em um dia marcado para ver o treino feito.</p>}
+      {!picked && monthCount > 0 && <p className="muted small">Toque em um dia marcado para ver o treino feito. Tocando no treino, dá para corrigir.</p>}
     </section>
   );
 }

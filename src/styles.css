@@ -654,3 +654,13 @@ button.set-n-btn.set-type { height: 40px; width: 40px; }
 .sync-banner svg { flex: none; }
 .sync-btn { flex: none; min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 12px Inter, sans-serif; cursor: pointer; }
 .pending-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #FFD27A; margin-left: 6px; vertical-align: middle; }
+
+/* ---- v1.6: corrigir treino feito ---- */
+.history-link { color: var(--text); text-decoration: none; }
+.history-link:hover { color: var(--text); }
+.history-link:hover .strong { color: var(--accent); }
+.cal-link { color: var(--text); text-decoration: none; min-height: 44px; gap: 8px; }
+.cal-link:hover { color: var(--accent); }
+.sd-grid { grid-template-columns: 44px minmax(0,1fr) minmax(0,1fr) 44px; }
+.sd-grid .num-input { text-align: center; }
+.sd-actions { position: sticky; bottom: 0; padding: 12px 0 calc(env(safe-area-inset-bottom) + 4px); background: linear-gradient(transparent, var(--bg) 24%); }

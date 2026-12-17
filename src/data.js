@@ -11,7 +11,13 @@ export const uid = () => crypto.randomUUID();
 function lsRead() {
   try {
     const d = JSON.parse(localStorage.getItem(LS_KEY));
-    return { workouts: d?.workouts ?? [], sessions: d?.sessions ?? [], weights: d?.weights ?? [] };
+    const sessions = d?.sessions ?? [];
+    // Treinos antigos da demonstração sem id: ganham um (para poder abrir e corrigir).
+    if (sessions.some((x) => !x.id)) {
+      sessions.forEach((x) => { if (!x.id) x.id = crypto.randomUUID(); });
+      localStorage.setItem(LS_KEY, JSON.stringify({ ...d, sessions }));
+    }
+    return { workouts: d?.workouts ?? [], sessions, weights: d?.weights ?? [] };
   } catch {
     return { workouts: [], sessions: [], weights: [] };
   }
@@ -33,6 +39,11 @@ async function remoteOp(op) {
   if (op.type === 'saveWorkout') return check(await supabase.from('workouts').upsert(op.row));
   if (op.type === 'deleteWorkout') return check(await supabase.from('workouts').delete().eq('id', op.id));
   if (op.type === 'saveSession') return check(await supabase.from('workout_sessions').upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }));
+  if (op.type === 'updateSession') {
+    const { id, ...fields } = op.row;
+    return check(await supabase.from('workout_sessions').update(fields).eq('id', id));
+  }
+  if (op.type === 'deleteSession') return check(await supabase.from('workout_sessions').delete().eq('id', op.id));
   if (op.type === 'addWeight') {
     const { error } = await supabase.from('body_weights').upsert(op.row, { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw tableError(error);
@@ -46,7 +57,7 @@ async function remoteOp(op) {
   return null;
 }
 
-const KIND_OF_OP = { saveWorkout: 'workouts', deleteWorkout: 'workouts', saveSession: 'sessions', addWeight: 'weights', deleteWeight: 'weights' };
+const KIND_OF_OP = { saveWorkout: 'workouts', deleteWorkout: 'workouts', saveSession: 'sessions', updateSession: 'sessions', deleteSession: 'sessions', addWeight: 'weights', deleteWeight: 'weights' };
 const stripPending = (list) => list.map(({ _pending, ...x }) => x); // eslint-disable-line no-unused-vars
 
 /** Envia agora o que ficou guardado no aparelho (se houver internet). */
@@ -143,14 +154,63 @@ export async function listSessions(limit = 10) {
 export async function saveSession(s) {
   if (!isConfigured) {
     const d = lsRead();
-    d.sessions.push(s);
+    const row = { id: s.id || uid(), ...s };
+    d.sessions.push(row);
     lsWrite(d);
-    return s;
+    return row;
   }
   // O id é criado no aparelho: assim, se o envio repetir, o treino não duplica.
   const row = { id: s.id || uid(), ...s };
   const { pending } = await cloudWrite({ type: 'saveSession', row }, async () => check(await supabase.from('workout_sessions').upsert(row, { onConflict: 'id', ignoreDuplicates: true })));
   return pending ? { ...row, _pending: true } : row;
+}
+
+// ---- Corrigir ou apagar um treino já feito ----
+export async function getSession(id) {
+  return (await listAllSessions()).find((s) => s.id === id) ?? null;
+}
+
+/** Recalcula séries e volume a partir dos exercícios (só séries de trabalho de exercícios com carga contam no volume). */
+export function sessionTotals(exercises) {
+  let sets = 0;
+  let volume = 0;
+  for (const e of exercises) {
+    sets += e.sets.length;
+    if (e.kind && e.kind !== 'reps') continue;
+    for (const s of e.sets) if (s.type !== 'warmup') volume += toNumber(s.kg) * toNumber(s.reps);
+  }
+  return { sets_done: sets, volume_kg: Math.round(volume * 10) / 10 };
+}
+
+export async function updateSession(s) {
+  const row = {
+    id: s.id,
+    workout_name: s.workout_name,
+    started_at: s.started_at,
+    finished_at: s.finished_at,
+    duration_seconds: s.duration_seconds,
+    exercises: s.exercises,
+    ...sessionTotals(s.exercises),
+  };
+  if (!isConfigured) {
+    const d = lsRead();
+    d.sessions = d.sessions.map((x) => (x.id === row.id ? { ...x, ...row } : x));
+    lsWrite(d);
+    return row;
+  }
+  const { id: _id, ...fields } = row; // eslint-disable-line no-unused-vars
+  const { pending } = await cloudWrite({ type: 'updateSession', row }, async () => check(await supabase.from('workout_sessions').update(fields).eq('id', row.id)));
+  return pending ? { ...row, _pending: true } : row;
+}
+
+export async function deleteSession(id) {
+  if (!isConfigured) {
+    const d = lsRead();
+    d.sessions = d.sessions.filter((x) => x.id !== id);
+    lsWrite(d);
+    return;
+  }
+  await cloudWrite({ type: 'deleteSession', id }, async () => check(await supabase.from('workout_sessions').delete().eq('id', id)));
 }
 
 // Helpers de treino

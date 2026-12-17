@@ -7,6 +7,7 @@ import { useSession } from '../App.jsx';
 import Logo from '../components/Logo.jsx';
 import { listWorkouts, listAllSessions, saveWorkout, deleteWorkout, newWorkout, formatDuration, getProfile, workoutsFromTemplate, workoutsFromPlan, isOnboarded } from '../data.js';
 import TemplatePicker from '../components/TemplatePicker.jsx';
+import { SessionRow } from './History.jsx';
 import AIBuilder from '../components/AIBuilder.jsx';
 import { findInLibrary } from '../library.js';
 import { computeStats, achievementStatus } from '../achievements.js';
@@ -306,19 +307,12 @@ export default function Home() {
 
       {sessions.length > 0 && (
         <section className="stack-12">
-          <h2 className="h2">Histórico</h2>
+          <div className="row-between">
+            <h2 className="h2">Histórico</h2>
+            <Link to="/app/historico" className="small link-accent">Ver tudo</Link>
+          </div>
           <ul className="list">
-            {sessions.slice(0, 5).map((s) => (
-              <li key={s.id} className="history-row">
-                <div className="stack-4">
-                  <span className="strong">{s.workout_name}</span>
-                  <span className="muted small">
-                    {dateFmt.format(new Date(s.finished_at))} · {s.sets_done} {s.sets_done === 1 ? 'série' : 'séries'} · {Math.round(s.volume_kg).toLocaleString('pt-BR')} kg
-                  </span>
-                </div>
-                <span className="mono">{formatDuration(s.duration_seconds)}</span>
-              </li>
-            ))}
+            {sessions.slice(0, 5).map((s) => <SessionRow key={s.id} s={s} />)}
           </ul>
         </section>
       )}

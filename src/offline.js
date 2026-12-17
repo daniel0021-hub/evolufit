@@ -52,6 +52,10 @@ export function enqueue(u, op) {
     const id = op.type === 'saveWorkout' ? op.row.id : op.id;
     ops = ops.filter((o) => !(o.type === 'saveWorkout' && o.row.id === id));
   }
+  if (op.type === 'updateSession' || op.type === 'deleteSession') {
+    const id = op.type === 'updateSession' ? op.row.id : op.id;
+    ops = ops.filter((o) => !(o.type === 'updateSession' && o.row.id === id));
+  }
   ops.push({ ...op, at: Date.now() });
   writeOutbox(u, ops);
 }
@@ -68,6 +72,10 @@ export function applyOps(kind, list, ops) {
       } else if (o.type === 'deleteWorkout') out = out.filter((w) => w.id !== o.id);
     } else if (kind === 'sessions') {
       if (o.type === 'saveSession' && !out.some((s) => s.id === o.row.id)) out.push({ ...o.row, _pending: true });
+      else if (o.type === 'updateSession') {
+        const i = out.findIndex((x) => x.id === o.row.id);
+        if (i >= 0) out[i] = { ...out[i], ...o.row, _pending: true };
+      } else if (o.type === 'deleteSession') out = out.filter((x) => x.id !== o.id);
     } else if (kind === 'weights') {
       if (o.type === 'addWeight' && !out.some((w) => w.id === o.row.id)) out.push({ ...o.row, _pending: true });
       else if (o.type === 'deleteWeight') out = out.filter((w) => w.id !== o.id);

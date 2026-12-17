@@ -239,12 +239,14 @@ export default function Progress() {
             <h2 className="h2">Registros · {selected?.name}</h2>
             <ul className="list">
               {[...rows].reverse().map((r) => (
-                <li key={r.s.id ?? r.s.finished_at} className="history-row">
-                  <div className="stack-4">
-                    <span className="strong">{dateFmt.format(r.t)}</span>
-                    <span className="muted small">{r.st.sets} {r.st.sets === 1 ? 'série' : 'séries'} · melhor {r.st.best}</span>
-                  </div>
-                  <span className="mono">{fmt(r.v)} {m.unit}</span>
+                <li key={r.s.id ?? r.s.finished_at}>
+                  <Link to={`/app/historico/${r.s.id}`} className="history-row history-link">
+                    <div className="stack-4 grow-min">
+                      <span className="strong">{dateFmt.format(r.t)}</span>
+                      <span className="muted small">{r.st.sets} {r.st.sets === 1 ? 'série' : 'séries'} · melhor {r.st.best}</span>
+                    </div>
+                    <span className="mono">{fmt(r.v)} {m.unit}</span>
+                  </Link>
                 </li>
               ))}
             </ul>
