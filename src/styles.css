@@ -646,3 +646,11 @@ button.set-n-btn.set-type { height: 40px; width: 40px; }
 .onb-opt { min-height: 58px; padding: 0 18px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: 600 16px Inter, sans-serif; text-align: left; cursor: pointer; }
 .onb-opt:hover { border-color: #4A4F57; }
 .onb-opt.on { border-color: var(--accent); background: rgba(198,244,50,.08); }
+
+/* ---- v1.5: modo sem internet ---- */
+.sync-banner { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; font-size: 13px; line-height: 1.4; background: #1E2A12; color: #DDF7A0; text-align: left; }
+.sync-banner.off { background: #2A2F36; color: #E4E7EA; }
+.sync-banner.warn { background: #3A2A00; color: #FFD27A; }
+.sync-banner svg { flex: none; }
+.sync-btn { flex: none; min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: 600 12px Inter, sans-serif; cursor: pointer; }
+.pending-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #FFD27A; margin-left: 6px; vertical-align: middle; }

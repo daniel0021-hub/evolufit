@@ -394,7 +394,7 @@ export default function WorkoutRun() {
     const achievements = newlyUnlocked(computeStats(allSessions), computeStats([...allSessions, session]));
     const streak = computeStats([...allSessions, session]).streak;
     try {
-      await saveSession(session);
+      const saved = await saveSession(session);
       // A próxima vez começa com as cargas e repetições usadas hoje.
       // Trocas e exercícios extras valem só para hoje; anotações e tipo de medida ficam salvos.
       const updated = structuredClone(workout);
@@ -414,7 +414,7 @@ export default function WorkoutRun() {
       }
       await saveWorkout(updated);
       localStorage.removeItem(runKey(id));
-      setSummary({ ...session, records, next, achievements, streak });
+      setSummary({ ...session, records, next, achievements, streak, offline: !!saved?._pending });
     } catch (e) {
       setError(traduzErro(e));
     } finally {
@@ -431,6 +431,9 @@ export default function WorkoutRun() {
         </div>
         <h1 className="title center-text">Treino concluído!</h1>
         <p className="muted center-text">{summary.workout_name}</p>
+        {summary.offline && (
+          <p className="msg info small center-text" role="status">Sem internet agora: o treino ficou salvo no aparelho e vai para a nuvem sozinho quando o sinal voltar.</p>
+        )}
         <div className="stats">
           <div className="stat"><span className="stat-value">{formatDuration(summary.duration_seconds)}</span><span className="muted small">duração</span></div>
           <div className="stat"><span className="stat-value">{summary.sets_done}</span><span className="muted small">séries</span></div>

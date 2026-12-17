@@ -148,7 +148,7 @@ export function Privacy() {
       </section>
       <section>
         <h2>7. Cookies e armazenamento no aparelho</h2>
-        <p>Usamos o armazenamento do navegador só para manter você conectado, guardar um treino em andamento e as suas preferências. Não usamos cookies de propaganda nem de rastreamento.</p>
+        <p>Usamos o armazenamento do navegador só para manter você conectado, guardar um treino em andamento, as suas preferências e uma cópia dos seus treinos para o app funcionar sem internet. Essa cópia fica só no seu aparelho. Não usamos cookies de propaganda nem de rastreamento.</p>
       </section>
       <section>
         <h2>8. Contato</h2>

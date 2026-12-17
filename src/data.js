@@ -2,6 +2,7 @@
 // Sem Supabase (modo demonstração), salva só neste aparelho (localStorage).
 import { supabase, isConfigured } from './supabase.js';
 import { blankSet } from './sets.js';
+import { currentUserId, isNetworkError, readCache, writeCache, readOutbox, enqueue, applyOps, flushOutbox, setSyncUser } from './offline.js';
 export { SET_TYPES, setLabel } from './sets.js';
 
 const LS_KEY = 'evolufit-demo';
@@ -25,14 +26,89 @@ function check({ data, error }) {
   return data;
 }
 
+// ---- Nuvem com cópia no aparelho (modo sem internet) ----
+// Leituras: vêm da nuvem e ficam copiadas no aparelho; sem internet, vêm da cópia.
+// Alterações: vão direto para a nuvem; sem internet, entram numa fila e sobem depois.
+async function remoteOp(op) {
+  if (op.type === 'saveWorkout') return check(await supabase.from('workouts').upsert(op.row));
+  if (op.type === 'deleteWorkout') return check(await supabase.from('workouts').delete().eq('id', op.id));
+  if (op.type === 'saveSession') return check(await supabase.from('workout_sessions').upsert(op.row, { onConflict: 'id', ignoreDuplicates: true }));
+  if (op.type === 'addWeight') {
+    const { error } = await supabase.from('body_weights').upsert(op.row, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw tableError(error);
+    return null;
+  }
+  if (op.type === 'deleteWeight') {
+    const { error } = await supabase.from('body_weights').delete().eq('id', op.id);
+    if (error) throw tableError(error);
+    return null;
+  }
+  return null;
+}
+
+const KIND_OF_OP = { saveWorkout: 'workouts', deleteWorkout: 'workouts', saveSession: 'sessions', addWeight: 'weights', deleteWeight: 'weights' };
+const stripPending = (list) => list.map(({ _pending, ...x }) => x); // eslint-disable-line no-unused-vars
+
+/** Envia agora o que ficou guardado no aparelho (se houver internet). */
+export const syncNow = () => (isConfigured ? flushOutbox(remoteOp) : Promise.resolve());
+
+async function cloudList(kind, fetcher) {
+  const u = await currentUserId();
+  setSyncUser(u);
+  if (readOutbox(u).length) await syncNow().catch(() => {});
+  try {
+    const data = await fetcher();
+    writeCache(u, { [kind]: data });
+    return applyOps(kind, data, readOutbox(u));
+  } catch (e) {
+    const cached = readCache(u)[kind];
+    if (!isNetworkError(e) || !cached) throw e;
+    return applyOps(kind, cached, readOutbox(u));
+  }
+}
+
+async function cloudWrite(op, direct) {
+  const u = await currentUserId();
+  setSyncUser(u);
+  // Se já existe fila, tenta esvaziar antes para manter a ordem das alterações.
+  if (readOutbox(u).length) await syncNow().catch(() => {});
+  if (!readOutbox(u).length) {
+    try {
+      const res = await direct();
+      const kind = KIND_OF_OP[op.type];
+      const cached = readCache(u)[kind];
+      if (cached) writeCache(u, { [kind]: stripPending(applyOps(kind, cached, [op])) });
+      return { res, pending: false };
+    } catch (e) {
+      if (!isNetworkError(e)) throw e;
+    }
+  }
+  enqueue(u, op);
+  return { res: null, pending: true };
+}
+
 export async function listWorkouts() {
   if (!isConfigured) return lsRead().workouts.sort(byNewest('updated_at'));
-  return check(await supabase.from('workouts').select('*').order('updated_at', { ascending: false }));
+  const list = await cloudList('workouts', async () => check(await supabase.from('workouts').select('*').order('updated_at', { ascending: false })));
+  return list.sort(byNewest('updated_at'));
 }
 
 export async function getWorkout(id) {
   if (!isConfigured) return lsRead().workouts.find((w) => w.id === id) ?? null;
-  return check(await supabase.from('workouts').select('*').eq('id', id).maybeSingle());
+  const u = await currentUserId();
+  const pending = readOutbox(u);
+  const queued = [...pending].reverse().find((o) => (o.type === 'saveWorkout' && o.row.id === id) || (o.type === 'deleteWorkout' && o.id === id));
+  if (queued?.type === 'deleteWorkout') return null;
+  try {
+    const w = check(await supabase.from('workouts').select('*').eq('id', id).maybeSingle());
+    return queued ? { ...w, ...queued.row, _pending: true } : w;
+  } catch (e) {
+    if (!isNetworkError(e)) throw e;
+    const list = applyOps('workouts', readCache(u).workouts || [], pending);
+    const w = list.find((x) => x.id === id);
+    if (!w) throw e;
+    return w;
+  }
 }
 
 export async function saveWorkout(w) {
@@ -45,7 +121,8 @@ export async function saveWorkout(w) {
     lsWrite(d);
     return row;
   }
-  return check(await supabase.from('workouts').upsert(row).select().single());
+  const { res, pending } = await cloudWrite({ type: 'saveWorkout', row }, async () => check(await supabase.from('workouts').upsert(row).select().single()));
+  return pending ? { ...row, _pending: true } : res;
 }
 
 export async function deleteWorkout(id) {
@@ -55,14 +132,12 @@ export async function deleteWorkout(id) {
     lsWrite(d);
     return;
   }
-  check(await supabase.from('workouts').delete().eq('id', id));
+  await cloudWrite({ type: 'deleteWorkout', id }, async () => check(await supabase.from('workouts').delete().eq('id', id)));
 }
 
 export async function listSessions(limit = 10) {
   if (!isConfigured) return lsRead().sessions.sort(byNewest('finished_at')).slice(0, limit);
-  return check(
-    await supabase.from('workout_sessions').select('*').order('finished_at', { ascending: false }).limit(limit)
-  );
+  return (await listAllSessions()).slice().reverse().slice(0, limit);
 }
 
 export async function saveSession(s) {
@@ -72,7 +147,10 @@ export async function saveSession(s) {
     lsWrite(d);
     return s;
   }
-  return check(await supabase.from('workout_sessions').insert(s).select().single());
+  // O id é criado no aparelho: assim, se o envio repetir, o treino não duplica.
+  const row = { id: s.id || uid(), ...s };
+  const { pending } = await cloudWrite({ type: 'saveSession', row }, async () => check(await supabase.from('workout_sessions').upsert(row, { onConflict: 'id', ignoreDuplicates: true })));
+  return pending ? { ...row, _pending: true } : row;
 }
 
 // Helpers de treino
@@ -153,13 +231,14 @@ export async function removeExercisePhoto(url) {
 // Todo o histórico, do mais antigo para o mais novo (para os gráficos).
 export async function listAllSessions() {
   if (!isConfigured) return lsRead().sessions.sort((a, b) => a.finished_at.localeCompare(b.finished_at));
-  return check(
+  const list = await cloudList('sessions', async () => check(
     await supabase
       .from('workout_sessions')
       .select('id, workout_id, workout_name, started_at, finished_at, duration_seconds, sets_done, volume_kg, exercises')
       .order('finished_at', { ascending: true })
       .limit(2000)
-  );
+  ));
+  return list.sort((a, b) => a.finished_at.localeCompare(b.finished_at));
 }
 
 export const exerciseKey = (name) => (name || '').trim().toLocaleLowerCase('pt-BR');
@@ -171,17 +250,24 @@ export const oneRepMax = (kg, reps) => (reps <= 1 ? kg : kg * (1 + reps / 30));
 // Com Supabase fica nos dados do usuário (não precisa de tabela); na demonstração, no aparelho.
 const PROFILE_KEY = 'evolufit-profile';
 
+// Usuário logado: pela rede (dados atualizados) ou, sem internet, pelo que está no aparelho.
+async function currentUser() {
+  const { data } = await supabase.auth.getUser().catch(() => ({ data: {} }));
+  if (data?.user) return data.user;
+  return (await supabase.auth.getSession()).data.session?.user ?? null;
+}
+
 export async function getProfile() {
   if (!isConfigured) {
     try { return JSON.parse(localStorage.getItem(PROFILE_KEY)) || {}; } catch { return {}; }
   }
-  const { data } = await supabase.auth.getUser();
-  const m = data.user?.user_metadata || {};
+  const user = await currentUser();
+  const m = user?.user_metadata || {};
   return {
     name: m.display_name ?? m.full_name ?? m.name ?? '',
     height_cm: m.height_cm ?? '',
     goal_weight_kg: m.goal_weight_kg ?? '',
-    email: data.user?.email ?? '',
+    email: user?.email ?? '',
   };
 }
 
@@ -210,9 +296,12 @@ const tableError = (e) => {
 
 export async function listWeights() {
   if (!isConfigured) return (lsRead().weights ?? []).sort((a, b) => a.measured_on.localeCompare(b.measured_on));
-  const { data, error } = await supabase.from('body_weights').select('*').order('measured_on', { ascending: true }).limit(2000);
-  if (error) throw tableError(error);
-  return data;
+  const list = await cloudList('weights', async () => {
+    const { data, error } = await supabase.from('body_weights').select('*').order('measured_on', { ascending: true }).limit(2000);
+    if (error) throw tableError(error);
+    return data;
+  });
+  return list.sort((a, b) => a.measured_on.localeCompare(b.measured_on));
 }
 
 export async function addWeight(entry) {
@@ -228,9 +317,12 @@ export async function addWeight(entry) {
     lsWrite(d);
     return row;
   }
-  const { data, error } = await supabase.from('body_weights').insert(row).select().single();
-  if (error) throw tableError(error);
-  return data;
+  const { res, pending } = await cloudWrite({ type: 'addWeight', row }, async () => {
+    const { data, error } = await supabase.from('body_weights').insert(row).select().single();
+    if (error) throw tableError(error);
+    return data;
+  });
+  return pending ? { ...row, _pending: true } : res;
 }
 
 export async function deleteWeight(id) {
@@ -240,8 +332,10 @@ export async function deleteWeight(id) {
     lsWrite(d);
     return;
   }
-  const { error } = await supabase.from('body_weights').delete().eq('id', id);
-  if (error) throw tableError(error);
+  await cloudWrite({ type: 'deleteWeight', id }, async () => {
+    const { error } = await supabase.from('body_weights').delete().eq('id', id);
+    if (error) throw tableError(error);
+  });
 }
 
 export function bmiInfo(weight, heightCm) {
@@ -400,8 +494,8 @@ const ONBOARD_KEY = 'evolufit-onboarded';
 
 export async function isOnboarded() {
   if (!isConfigured) return localStorage.getItem(ONBOARD_KEY) === '1';
-  const { data } = await supabase.auth.getUser();
-  return !!data.user?.user_metadata?.onboarded;
+  const user = await currentUser();
+  return !!user?.user_metadata?.onboarded;
 }
 
 export async function setOnboarded() {

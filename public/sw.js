@@ -1,10 +1,21 @@
 // Evolufit: deixa o app abrir rápido e funcionar sem internet (as telas).
-// Os dados continuam vindo do Supabase; nada de dados do usuário fica neste cache.
-const CACHE = 'evolufit-v8';
+// Os dados vêm do Supabase; a cópia para usar sem internet fica no aparelho (src/offline.js), não neste cache.
+const CACHE = 'evolufit-v9';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.png', '/logo-mark.png', '/logo-word.png'];
 
+// Na instalação, guarda também os arquivos do app (JS e CSS) para abrir sem internet já na próxima vez.
+async function precache() {
+  const c = await caches.open(CACHE);
+  await c.addAll(SHELL);
+  try {
+    const html = await (await fetch('/', { cache: 'no-store' })).text();
+    const assets = [...new Set(html.match(/\/assets\/[^"']+/g) || [])];
+    await c.addAll(assets);
+  } catch { /* sem internet na instalação: guarda depois, conforme usa */ }
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

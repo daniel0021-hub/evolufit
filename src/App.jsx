@@ -18,6 +18,7 @@ import Pro from './pages/Pro.jsx';
 import Onboarding from './pages/Onboarding.jsx';
 import { Terms, Privacy } from './pages/Legal.jsx';
 import { PlanProvider } from './plan.jsx';
+import SyncBanner from './components/SyncBanner.jsx';
 
 const SessionContext = createContext({ session: null, loading: true });
 export const useSession = () => useContext(SessionContext);
@@ -72,6 +73,7 @@ export default function App() {
           Modo demonstração: o login ainda não está ligado e os dados ficam só neste aparelho.
         </div>
       )}
+      {session && <SyncBanner />}
       <Routes>
         <Route path="/" element={<GuestOnly><Welcome /></GuestOnly>} />
         <Route path="/criar-conta" element={<GuestOnly><Auth mode="signup" /></GuestOnly>} />
