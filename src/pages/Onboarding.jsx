@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Logo from '../components/Logo.jsx';
-import { QUESTIONS, DEFAULTS, PlanPreview, Sparkle } from '../components/AIBuilder.jsx';
+import { QUESTIONS, DEFAULTS, PlanPreview, Sparkle, isChosen, toggleAnswer } from '../components/AIBuilder.jsx';
 import { getProfile, saveProfile, saveWorkout, workoutsFromPlan, generatePlanAI, setOnboarded } from '../data.js';
 import { generateLocal } from '../generator.js';
 import { findInLibrary } from '../library.js';
@@ -68,11 +68,16 @@ export default function Onboarding() {
     setStep('plan');
   }
 
-  function choose(value) {
-    const next = { ...answers, [q.key]: value };
-    setAnswers(next);
+  function advance(next) {
     if (step < ASK.length) setStep(step + 1);
     else generate(next);
+  }
+
+  function choose(value) {
+    const next = { ...answers, [q.key]: toggleAnswer(q, answers[q.key], value) };
+    setAnswers(next);
+    // Pergunta de várias escolhas: espera o "Continuar".
+    if (!q.multi) advance(next);
   }
 
   async function save() {
@@ -134,13 +139,21 @@ export default function Onboarding() {
         <section className="stack-16 grow onb-step" aria-live="polite">
           <span className="muted small">Pergunta {step} de {ASK.length}</span>
           <h1 className="title">{q.label}</h1>
+          {q.multi && <p className="muted">Pode marcar mais de um, até {q.max}.</p>}
           <div className="onb-options">
             {q.options.map((o) => (
-              <button key={o} type="button" className={`onb-opt${answers[q.key] === o ? ' on' : ''}`} aria-pressed={answers[q.key] === o} onClick={() => choose(o)}>
+              <button key={o} type="button" className={`onb-opt${isChosen(q, answers[q.key], o) ? ' on' : ''}`} aria-pressed={isChosen(q, answers[q.key], o)} onClick={() => choose(o)}>
                 {q.fmt ? q.fmt(o) : o}
+                {q.multi && <span className="onb-check" aria-hidden="true" />}
               </button>
             ))}
           </div>
+          {q.multi && (
+            <>
+              <div className="grow" />
+              <button type="button" className="btn btn-primary" onClick={() => advance(answers)}>Continuar</button>
+            </>
+          )}
         </section>
       )}
 

@@ -4,15 +4,33 @@ import { generatePlanAI } from '../data.js';
 import { generateLocal } from '../generator.js';
 
 export const QUESTIONS = [
-  { key: 'objetivo', label: 'Qual é o seu objetivo?', options: ['Hipertrofia', 'Força', 'Emagrecimento', 'Condicionamento'] },
+  { key: 'objetivo', label: 'Quais são os seus objetivos?', multi: true, max: 3, options: ['Hipertrofia', 'Força', 'Emagrecimento', 'Definição', 'Condicionamento', 'Resistência', 'Saúde e mobilidade'] },
   { key: 'nivel', label: 'Qual é o seu nível?', options: ['Iniciante', 'Intermediário', 'Avançado'] },
   { key: 'dias', label: 'Quantos dias por semana?', options: [2, 3, 4, 5, 6] },
   { key: 'minutos', label: 'Quanto tempo por treino?', options: [30, 45, 60, 90], fmt: (v) => `${v} min` },
   { key: 'equipamento', label: 'Onde você treina?', options: ['Academia completa', 'Halteres em casa', 'Só peso do corpo'] },
-  { key: 'foco', label: 'Quer dar foco em algo?', options: ['Equilibrado', 'Parte de cima', 'Pernas e glúteos', 'Braços', 'Abdômen'] },
+  { key: 'foco', label: 'Quer dar foco em algo?', multi: true, max: 3, none: 'Equilibrado', options: ['Equilibrado', 'Parte de cima', 'Pernas e glúteos', 'Braços', 'Abdômen'] },
 ];
 
-export const DEFAULTS = { objetivo: 'Hipertrofia', nivel: 'Iniciante', dias: 3, minutos: 60, equipamento: 'Academia completa', foco: 'Equilibrado', observacoes: '' };
+// Respostas antigas eram um texto só; as novas podem ser uma lista.
+export const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+export const joinPt = (list) => (list.length <= 1 ? list[0] || '' : `${list.slice(0, -1).join(', ')} e ${list[list.length - 1]}`);
+export const isChosen = (q, value, option) => (q.multi ? asList(value).includes(option) : value === option);
+
+// Marca ou desmarca uma opção. Nas perguntas de várias escolhas, sempre fica pelo menos uma.
+export function toggleAnswer(q, value, option) {
+  if (!q.multi) return option;
+  const cur = asList(value);
+  if (q.none && option === q.none) return [q.none];
+  if (cur.includes(option)) {
+    const next = cur.filter((o) => o !== option);
+    return next.length ? next : q.none ? [q.none] : cur;
+  }
+  const next = [...cur.filter((o) => o !== q.none), option];
+  return next.length > (q.max || 99) ? next.slice(1) : next;
+}
+
+export const DEFAULTS = { objetivo: ['Hipertrofia'], nivel: 'Iniciante', dias: 3, minutos: 60, equipamento: 'Academia completa', foco: ['Equilibrado'], observacoes: '' };
 
 export function Sparkle({ size = 18 }) {
   return (
@@ -85,10 +103,10 @@ export default function AIBuilder({ onClose, onSave, busy }) {
           <p className="muted small">Responda em poucos toques e a IA monta uma divisão completa, com séries, repetições e descanso, usando os exercícios da biblioteca.</p>
           {QUESTIONS.map((q) => (
             <fieldset key={q.key} className="ai-q">
-              <legend className="strong">{q.label}</legend>
+              <legend className="strong">{q.label}{q.multi && <span className="muted small ai-multi"> Escolha até {q.max}</span>}</legend>
               <div className="ai-opts">
                 {q.options.map((o) => (
-                  <button key={o} type="button" className={`chip-f${a[q.key] === o ? ' on' : ''}`} aria-pressed={a[q.key] === o} onClick={() => setA({ ...a, [q.key]: o })}>
+                  <button key={o} type="button" className={`chip-f${isChosen(q, a[q.key], o) ? ' on' : ''}`} aria-pressed={isChosen(q, a[q.key], o)} onClick={() => setA({ ...a, [q.key]: toggleAnswer(q, a[q.key], o) })}>
                     {q.fmt ? q.fmt(o) : o}
                   </button>
                 ))}
