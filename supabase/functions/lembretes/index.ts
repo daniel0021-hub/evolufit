@@ -1,6 +1,7 @@
 // Evolufit: lembrete de treino por notificação.
 // - Chamada pelo agendador do banco (pg_cron) a cada 5 minutos, com a senha interna (x-cron-token):
 //   envia o lembrete para quem chegou no horário e ainda não treinou no dia.
+// - Chamada pelo agendador a cada 5 segundos com {"tipo":"descanso"} quando há fim de descanso vencido.
 // - Chamada pelo app com o login da pessoa: envia uma notificação de teste para o aparelho dela.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
@@ -39,7 +40,7 @@ async function useVapid() {
   webpush.setVapidDetails('https://evolufit-treinos.netlify.app', c.vapid_public, c.vapid_private);
 }
 
-async function send(sub: Sub, payload: Record<string, string>, ttl = 3600) {
+async function send(sub: Sub, payload: Record<string, string>, ttl = 3600, table = 'push_subscriptions') {
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -51,7 +52,7 @@ async function send(sub: Sub, payload: Record<string, string>, ttl = 3600) {
     const code = (err as { statusCode?: number }).statusCode;
     if (code === 404 || code === 410) {
       // Aparelho não aceita mais (app removido ou permissão retirada): apaga a inscrição.
-      await db.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+      await db.from(table).delete().eq('endpoint', sub.endpoint);
       return 'gone';
     }
     console.log('falha ao enviar', code ?? (err as Error).message);
@@ -73,6 +74,20 @@ async function runDue() {
   }));
   const sent = results.filter((r) => r === 'ok').length;
   if (results.length) console.log(`lembretes: ${sent}/${results.length} enviados`);
+  return json(200, { due: results.length, sent });
+}
+
+// Fim do descanso: o banco chama a cada 5 segundos quando há aviso vencido.
+async function runRest() {
+  const { data: due, error } = await db.rpc('descansos_devidos');
+  if (error) throw error;
+  if (!due?.length) return json(200, { due: 0, sent: 0 });
+  await useVapid();
+  const results = await Promise.all(due.map((d: Sub) =>
+    send(d, { title: 'Descanso acabou', body: 'Bora para a próxima série!', url: '', tag: 'evolufit-descanso' }, 60, 'rest_timers'),
+  ));
+  const sent = results.filter((r) => r === 'ok').length;
+  console.log(`descanso: ${sent}/${results.length} enviados`);
   return json(200, { due: results.length, sent });
 }
 
@@ -111,7 +126,8 @@ Deno.serve(async (req) => {
     if (cronToken) {
       const { cron_token } = await readConfig(['cron_token']);
       if (!cron_token || cronToken !== cron_token) return json(401, { error: 'acesso negado' });
-      return await runDue();
+      const body = await req.json().catch(() => ({}));
+      return body?.tipo === 'descanso' ? await runRest() : await runDue();
     }
     return await runTest(req);
   } catch (e) {

@@ -49,10 +49,11 @@ export async function loadReminder() {
   return data ? { time: data.remind_time.slice(0, 5), days: data.days, enabled: data.enabled } : null;
 }
 
-export async function saveReminder({ time, days, enabled = true }) {
+// Pede a permissão e inscreve este aparelho para receber notificações do servidor.
+async function ensureSubscription() {
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') {
-    const e = new Error('Permita as notificações para receber o lembrete.');
+    const e = new Error('Permita as notificações para receber o aviso.');
     e.code = 'DENIED';
     throw e;
   }
@@ -67,6 +68,11 @@ export async function saveReminder({ time, days, enabled = true }) {
     }
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
   }
+  return sub;
+}
+
+export async function saveReminder({ time, days, enabled = true }) {
+  const sub = await ensureSubscription();
   const j = sub.toJSON();
   const { error } = await supabase.rpc('salvar_lembrete', {
     p_endpoint: j.endpoint,
@@ -83,8 +89,8 @@ export async function saveReminder({ time, days, enabled = true }) {
 export async function turnOffReminder() {
   const sub = await currentSubscription();
   if (!sub) return;
+  // A inscrição do aparelho continua: ela também leva o aviso de fim do descanso.
   await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
-  await sub.unsubscribe().catch(() => {});
 }
 
 export async function testReminder() {
@@ -93,5 +99,45 @@ export async function testReminder() {
   if (error) {
     const body = await error.context?.json?.().catch(() => null);
     throw new Error(body?.error || 'Não consegui enviar o teste.');
+  }
+}
+
+// ---- Aviso de fim do descanso (chega mesmo com a tela bloqueada) ----
+
+// 'on' (pronto), 'off' (dá para ligar) ou o motivo de não funcionar neste aparelho.
+export async function restPushState() {
+  const b = pushBlocker();
+  if (b) return b;
+  if (Notification.permission !== 'granted') return 'off';
+  return (await currentSubscription().catch(() => null)) ? 'on' : 'off';
+}
+
+export async function enableRestPush() {
+  await ensureSubscription();
+}
+
+// Agenda no servidor o aviso para quando o descanso acabar. Falhas não atrapalham o treino.
+export async function scheduleRest(endsAtMs) {
+  try {
+    if (pushBlocker() || Notification.permission !== 'granted') return false;
+    const sub = await currentSubscription();
+    if (!sub) return false;
+    const j = sub.toJSON();
+    const { error } = await supabase.rpc('agendar_descanso', {
+      p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_ends_at: new Date(endsAtMs).toISOString(),
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function cancelRest() {
+  try {
+    if (pushBlocker()) return;
+    const sub = await currentSubscription();
+    if (sub) await supabase.rpc('cancelar_descanso', { p_endpoint: sub.endpoint });
+  } catch {
+    /* sem internet: o aviso pode chegar mesmo assim */
   }
 }

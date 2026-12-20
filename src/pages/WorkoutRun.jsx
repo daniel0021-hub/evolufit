@@ -13,6 +13,7 @@ import ExerciseDemo, { HowToButton } from '../components/ExerciseDemo.jsx';
 import Sheet from '../components/Sheet.jsx';
 import PlateCalc from '../components/PlateCalc.jsx';
 import { guideFor } from '../exerciseGuide.js';
+import { restPushState, enableRestPush, scheduleRest, cancelRest } from '../push.js';
 
 // Exercícios em que se montam anilhas (barra ou aparelho carregado com anilhas).
 const usesPlates = (name) => findInLibrary(name)?.equipment === 'Barra' || /leg press|hack|smith|cavalinho/i.test(name || '');
@@ -147,6 +148,39 @@ export default function WorkoutRun() {
 
   const clockNow = run?.pausedAt ?? now;
   const restLeft = run?.restEndsAt ? Math.ceil((run.restEndsAt - clockNow) / 1000) : null;
+
+  // Aviso pelo servidor: chega mesmo com a tela bloqueada ou o app em segundo plano.
+  const [restPush, setRestPush] = useState(null);
+  const restScheduled = useRef(false);
+  useEffect(() => {
+    restPushState().then(setRestPush).catch(() => setRestPush('unsupported'));
+  }, []);
+  const restTarget = run && run.restEndsAt && !run.pausedAt ? run.restEndsAt : null;
+  useEffect(() => {
+    if (restPush !== 'on') return;
+    const t = setTimeout(() => {
+      if (restTarget && restTarget > Date.now() + 2000) {
+        restScheduled.current = true;
+        scheduleRest(restTarget);
+      } else if (restScheduled.current) {
+        restScheduled.current = false;
+        cancelRest();
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [restTarget, restPush]);
+
+  async function turnOnRestPush() {
+    try {
+      await enableRestPush();
+      setRestPush('on');
+      setToast('Pronto: o aviso do descanso chega mesmo com a tela bloqueada.');
+    } catch (e) {
+      setToast(e.code === 'DENIED' ? 'Notificações bloqueadas. Libere nas configurações do celular.' : e.message);
+      if (e.code === 'DENIED') setRestPush('denied');
+    }
+    setTimeout(() => setToast(''), 4000);
+  }
 
   // Fim do descanso: bipe, vibração e aviso.
   useEffect(() => {
@@ -337,6 +371,7 @@ export default function WorkoutRun() {
 
   function discard() {
     if (!window.confirm('Descartar este treino? O progresso de hoje não será salvo.')) return;
+    if (restScheduled.current) cancelRest();
     localStorage.removeItem(runKey(id));
     navigate(`/app/treino/${id}`, { replace: true });
   }
@@ -349,6 +384,7 @@ export default function WorkoutRun() {
     }
     if (doneCount < allSets.length && !window.confirm(`Você fez ${doneCount} de ${allSets.length} séries. Finalizar mesmo assim?`)) return;
     setSaving(true);
+    if (restScheduled.current) cancelRest();
     const performed = run.exercises
       .map((e) => ({
         name: e.name,
@@ -732,6 +768,12 @@ export default function WorkoutRun() {
                 <button type="button" className="chip strong" onClick={() => change((r) => { r.restEndsAt = null; return r; })}>Pular</button>
               </div>
             </div>
+            {restPush === 'off' && (
+              <button type="button" className="rest-push" onClick={turnOnRestPush}>Avisar com a tela bloqueada</button>
+            )}
+            {restPush === 'ios-browser' && (
+              <p className="rest-push-hint">Para o aviso chegar com a tela bloqueada, adicione o Evolufit à Tela de Início.</p>
+            )}
           </div>
         )}
         <button type="button" className="btn btn-primary" onClick={finish} disabled={saving}>

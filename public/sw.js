@@ -1,6 +1,6 @@
 // Evolufit: deixa o app abrir rápido e funcionar sem internet (as telas).
 // Os dados vêm do Supabase; a cópia para usar sem internet fica no aparelho (src/offline.js), não neste cache.
-const CACHE = 'evolufit-v9';
+const CACHE = 'evolufit-v10';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon.png', '/logo-mark.png', '/logo-word.png'];
 
 // Na instalação, guarda também os arquivos do app (JS e CSS) para abrir sem internet já na próxima vez.
@@ -57,7 +57,7 @@ self.addEventListener('fetch', (e) => {
   }
 });
 
-// Lembrete de treino: mostra a notificação enviada pelo servidor.
+// Lembrete de treino e fim do descanso: mostra a notificação enviada pelo servidor.
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
@@ -66,8 +66,10 @@ self.addEventListener('push', (e) => {
       body: d.body || 'Hora de treinar.',
       icon: '/icon-192.png',
       badge: '/favicon.png',
-      tag: 'evolufit-lembrete',
-      data: { url: d.url || '/app' },
+      tag: d.tag || 'evolufit-lembrete',
+      renotify: !!d.tag,
+      vibrate: d.tag ? [400, 150, 400, 150, 400] : undefined,
+      data: { url: d.url },
     })
   );
 });
@@ -75,12 +77,13 @@ self.addEventListener('push', (e) => {
 // Tocar na notificação abre o app (ou traz para frente se já estiver aberto).
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const target = new URL(e.notification.data?.url || '/app', self.location.origin).href;
+  const url = e.notification.data?.url;
+  const target = new URL(url || '/app', self.location.origin).href;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       for (const c of list) {
         if (c.url.startsWith(self.location.origin) && 'focus' in c) {
-          c.navigate?.(target);
+          if (url) c.navigate?.(target);
           return c.focus();
         }
       }
